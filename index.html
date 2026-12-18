@@ -1,0 +1,2315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>He · 4.0026 — Interactive Optical Physics</title>
+<meta name="description" content="A zero-dependency real-time raymarched simulation and procedural Web Audio instrument exploring Helium from 2.17 K superfluidity to 10⁸ K stellar fusion." />
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2307090e'/%3E%3Ccircle cx='32' cy='32' r='20' fill='url(%23g)'/%3E%3Cdefs%3E%3CradialGradient id='g' cx='36%25' cy='32%25' r='70%25'%3E%3Cstop offset='0' stop-color='%23fff6e0'/%3E%3Cstop offset='.5' stop-color='%23ffb347'/%3E%3Cstop offset='1' stop-color='%233080b8'/%3E%3C/radialGradient%3E%3C/defs%3E%3C/svg%3E" />
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #06070a;
+    color: #f2ede3;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  #stage {
+    position: fixed; inset: 0; width: 100%; height: 100%;
+    overflow: hidden;
+    background: radial-gradient(circle at 50% 42%, #13161f 0%, #07080c 58%, #040406 100%);
+  }
+  canvas {
+    position: absolute; inset: 0; width: 100%; height: 100%; display: block;
+    touch-action: none;
+  }
+  #gl { z-index: 1; }
+  #overlay { z-index: 2; cursor: grab; }
+  #overlay.dragging { cursor: grabbing; }
+  #overlay.slicing { cursor: ew-resize; }
+  #overlay.ignite { cursor: crosshair; }
+
+  /* Subtle museum-grade editorial HUD */
+  .hud {
+    position: fixed; inset: 0; z-index: 5; pointer-events: none;
+    display: flex; flex-direction: column; justify-content: space-between;
+    padding: clamp(14px, 2.6vw, 28px);
+  }
+  .hud-top {
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+  }
+  .brand {
+    pointer-events: auto;
+    display: flex; flex-direction: column; gap: 4px;
+    max-width: min(360px, 60vw);
+    text-shadow: 0 2px 14px rgba(0,0,0,0.82), 0 0 4px rgba(0,0,0,0.9);
+  }
+  .element-lockup {
+    display: flex; align-items: baseline; gap: 8px;
+    line-height: 1;
+  }
+  .atomic-num {
+    font-family: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
+    font-size: 11px; letter-spacing: 0.14em; color: rgba(242,237,227,0.58);
+    transform: translateY(-10px);
+  }
+  .sym {
+    font-family: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+    font-size: clamp(28px, 4.2vw, 40px);
+    font-weight: 400; letter-spacing: -0.025em;
+    color: #f6f1e7;
+    text-shadow: 0 2px 24px rgba(0,0,0,0.65);
+  }
+  .mass {
+    font-family: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
+    font-size: 11px; letter-spacing: 0.14em; color: rgba(242,237,227,0.64);
+    font-variant-numeric: tabular-nums;
+  }
+  .meta-line {
+    font-family: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
+    font-size: 11px; letter-spacing: 0.09em; text-transform: uppercase;
+    color: rgba(242,237,227,0.78);
+    transition: opacity 0.35s ease;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .meta-poem {
+    font-family: "Iowan Old Style", Georgia, serif;
+    font-style: italic;
+    font-size: clamp(12px, 1.4vw, 13.5px);
+    color: rgba(242,237,227,0.66);
+    letter-spacing: 0.01em;
+    transition: opacity 0.35s ease;
+  }
+
+  .actions {
+    pointer-events: auto;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .icon-btn {
+    height: 34px; padding: 0 11px;
+    border-radius: 999px;
+    border: 1px solid rgba(242,237,227,0.16);
+    background: rgba(12,14,19,0.56);
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    color: rgba(242,237,227,0.88);
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase;
+    display: inline-flex; align-items: center; gap: 6px;
+    cursor: pointer;
+    transition: border-color 0.2s, background 0.2s, color 0.2s, transform 0.15s;
+  }
+  .icon-btn:hover {
+    border-color: rgba(242,237,227,0.42);
+    background: rgba(24,27,36,0.72);
+    color: #ffffff;
+  }
+  .icon-btn:active { transform: scale(0.96); }
+  .icon-btn.active {
+    border-color: rgba(255,193,102,0.68);
+    background: rgba(255,193,102,0.16);
+    color: #ffd799;
+  }
+  .icon-btn svg { width: 13px; height: 13px; flex-shrink: 0; }
+  .btn-label { display: inline; }
+  .eq-bars {
+    display: inline-flex; align-items: flex-end; gap: 2px; height: 11px; width: 11px;
+  }
+  .eq-bars i {
+    display: block; width: 2px; height: 3px; background: currentColor; border-radius: 1px;
+    transition: height 0.1s ease;
+  }
+  .icon-btn.active .eq-bars i:nth-child(1) { animation: eq 0.9s ease-in-out infinite; }
+  .icon-btn.active .eq-bars i:nth-child(2) { animation: eq 0.72s ease-in-out 0.18s infinite; }
+  .icon-btn.active .eq-bars i:nth-child(3) { animation: eq 0.84s ease-in-out 0.36s infinite; }
+  @keyframes eq { 0%, 100% { height: 3px; } 50% { height: 11px; } }
+
+  /* Center whisper hint */
+  .whisper {
+    position: fixed; left: 50%; bottom: clamp(92px, 14vh, 118px);
+    transform: translateX(-50%);
+    z-index: 4; pointer-events: none;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 11px; letter-spacing: 0.13em; text-transform: uppercase;
+    color: rgba(242,237,227,0.52);
+    white-space: nowrap;
+    text-shadow: 0 2px 12px rgba(0,0,0,0.8);
+    transition: opacity 0.8s ease, transform 0.8s ease;
+  }
+  .whisper.hidden { opacity: 0; transform: translateX(-50%) translateY(6px); }
+
+  /* Bottom dock */
+  .hud-bottom {
+    display: flex; flex-direction: column; align-items: center; gap: 10px;
+    position: relative;
+  }
+  .sub-bar {
+    pointer-events: auto;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    min-height: 36px;
+    transition: opacity 0.3s ease, transform 0.3s ease;
+    max-width: 100%;
+  }
+  .sub-bar.is-hidden {
+    opacity: 0; transform: translateY(6px); pointer-events: none; height: 0; min-height: 0; overflow: hidden;
+  }
+
+  /* Fraunhofer Spectral Harp bar */
+  .spectrum-dock {
+    display: flex; align-items: center; gap: 8px;
+    padding: 6px 10px; border-radius: 999px;
+    background: rgba(10,12,17,0.72);
+    border: 1px solid rgba(242,237,227,0.16);
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    max-width: min(560px, 94vw);
+  }
+  .spec-strip {
+    display: flex; align-items: center; gap: 4px;
+    padding: 2px 4px; border-radius: 999px;
+    background: rgba(0,0,0,0.45);
+    border: 1px solid rgba(255,255,255,0.06);
+  }
+  .spec-line {
+    position: relative; width: clamp(20px, 4.5vw, 32px); height: 22px;
+    border-radius: 4px; border: none; cursor: pointer;
+    background: transparent; display: flex; align-items: center; justify-content: center;
+    padding: 0; transition: transform 0.16s ease;
+  }
+  .spec-line::before {
+    content: ""; width: 3px; height: 15px; border-radius: 2px;
+    background: var(--lc);
+    box-shadow: 0 0 8px var(--lc), 0 0 18px var(--lc);
+    transition: width 0.16s ease, height 0.16s ease, box-shadow 0.16s ease;
+  }
+  .spec-line:hover::before, .spec-line.active::before {
+    width: 6px; height: 20px;
+    box-shadow: 0 0 12px var(--lc), 0 0 26px var(--lc);
+  }
+  .spec-readout {
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 11px; letter-spacing: 0.06em; color: rgba(242,237,227,0.82);
+    min-width: 96px; text-align: right; font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .mini-pill {
+    border: 1px solid rgba(242,237,227,0.2);
+    background: rgba(242,237,227,0.06);
+    color: #f2ede3; border-radius: 999px;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase;
+    padding: 4px 10px; cursor: pointer; white-space: nowrap;
+    transition: background 0.18s, border-color 0.18s, transform 0.12s;
+  }
+  .mini-pill:hover { background: rgba(242,237,227,0.16); border-color: rgba(242,237,227,0.45); }
+  .mini-pill:active { transform: scale(0.95); }
+
+  /* Triple-alpha ignition bar */
+  .fusion-dock {
+    display: flex; align-items: center; gap: 10px;
+    padding: 6px 12px 6px 6px; border-radius: 999px;
+    background: rgba(18,11,8,0.72);
+    border: 1px solid rgba(255,171,78,0.3);
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 11px; letter-spacing: 0.08em;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .fuse-btn {
+    border: none; border-radius: 999px;
+    padding: 6px 13px; cursor: pointer;
+    background: linear-gradient(135deg, #ffb84d 0%, #f06c2c 100%);
+    color: #160a03; font-weight: 700;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase;
+    box-shadow: 0 0 18px rgba(255,136,48,0.38);
+    transition: transform 0.12s, box-shadow 0.2s;
+  }
+  .fuse-btn:hover { box-shadow: 0 0 26px rgba(255,160,64,0.62); }
+  .fuse-btn:active { transform: scale(0.94); }
+  .fusion-stat { color: rgba(255,224,182,0.88); }
+  .fusion-stat span { color: rgba(242,237,227,0.48); }
+
+  /* Anatomy cutaway quick selector */
+  .anatomy-dock {
+    display: flex; align-items: center; gap: 8px;
+    padding: 5px 10px; border-radius: 999px;
+    background: rgba(9,13,18,0.74);
+    border: 1px solid rgba(126,220,255,0.28);
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 11px; letter-spacing: 0.07em; color: rgba(206,240,255,0.88);
+    white-space: nowrap;
+  }
+  .anatomy-dock input[type="range"] {
+    width: clamp(92px, 18vw, 150px); accent-color: #7ee3ff; cursor: ew-resize;
+  }
+
+  /* Main 4-phase switcher */
+  .dock-row {
+    width: 100%; display: flex; align-items: center; justify-content: center; position: relative;
+  }
+  .phase-nav {
+    pointer-events: auto;
+    display: inline-flex; align-items: center; gap: 2px;
+    padding: 4px; border-radius: 999px;
+    background: rgba(11,13,18,0.68);
+    border: 1px solid rgba(242,237,227,0.16);
+    backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+    box-shadow: 0 12px 36px rgba(0,0,0,0.45);
+    max-width: 100%; overflow-x: auto; scrollbar-width: none;
+  }
+  .phase-nav::-webkit-scrollbar { display: none; }
+  .phase-btn {
+    border: none; background: transparent;
+    color: rgba(242,237,227,0.62);
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 11px; letter-spacing: 0.09em; text-transform: uppercase;
+    padding: 7px 13px; border-radius: 999px;
+    cursor: pointer; white-space: nowrap;
+    display: inline-flex; align-items: center; gap: 6px;
+    transition: color 0.2s, background 0.2s;
+  }
+  .phase-btn .idx { opacity: 0.45; font-size: 10px; }
+  .phase-btn:hover { color: #f6f1e7; }
+  .phase-btn.active {
+    color: #090a0e;
+    background: #f2ede3;
+    font-weight: 600;
+  }
+  .phase-btn.active .idx { opacity: 0.55; }
+
+  .telemetry-l, .telemetry-r {
+    position: absolute; bottom: 8px;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 10.5px; letter-spacing: 0.1em; text-transform: uppercase;
+    color: rgba(242,237,227,0.38);
+    font-variant-numeric: tabular-nums;
+    pointer-events: none;
+  }
+  .telemetry-l { left: 0; }
+  .telemetry-r { right: 0; }
+
+  /* Tour progress hairline */
+  .tour-bar {
+    position: fixed; top: 0; left: 0; right: 0; height: 2px; z-index: 9;
+    background: transparent; pointer-events: none;
+  }
+  .tour-fill {
+    height: 100%; width: 0%;
+    background: linear-gradient(90deg, #9ad8ff, #ffbd69, #ff6c52, #7ee3ff);
+    transition: width 0.12s linear;
+  }
+
+  /* Lab Drawer (closed by default) */
+  .drawer {
+    position: fixed; top: 62px; right: clamp(14px, 2.6vw, 28px);
+    width: min(304px, calc(100vw - 28px));
+    max-height: calc(100vh - 160px);
+    overflow-y: auto;
+    z-index: 10; pointer-events: auto;
+    border-radius: 16px;
+    border: 1px solid rgba(242,237,227,0.16);
+    background: rgba(11,13,18,0.84);
+    backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+    padding: 16px;
+    display: flex; flex-direction: column; gap: 14px;
+    box-shadow: 0 24px 60px rgba(0,0,0,0.65);
+    transform: translateY(-8px) scale(0.98);
+    opacity: 0; pointer-events: none;
+    transition: opacity 0.22s ease, transform 0.22s ease;
+  }
+  .drawer.open {
+    opacity: 1; transform: translateY(0) scale(1); pointer-events: auto;
+  }
+  .drawer-head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding-bottom: 10px; border-bottom: 1px solid rgba(242,237,227,0.1);
+  }
+  .drawer-title {
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase;
+    color: rgba(242,237,227,0.88);
+  }
+  .drawer-tag {
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 10px; color: rgba(242,237,227,0.45);
+  }
+  .ctrl {
+    display: flex; flex-direction: column; gap: 5px;
+  }
+  .ctrl-row {
+    display: flex; justify-content: space-between; align-items: center;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 11px; color: rgba(242,237,227,0.72);
+    font-variant-numeric: tabular-nums;
+  }
+  .ctrl input[type="range"] {
+    width: 100%; accent-color: #f2ede3; cursor: pointer; height: 4px;
+  }
+  .scope-wrap {
+    border-radius: 10px; overflow: hidden;
+    border: 1px solid rgba(242,237,227,0.12);
+    background: rgba(4,5,8,0.8);
+    height: 54px; position: relative;
+  }
+  #scope { position: static; width: 100%; height: 100%; display: block; }
+  .scope-lbl {
+    position: absolute; top: 4px; left: 7px;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 9.5px; letter-spacing: 0.1em; color: rgba(242,237,227,0.42);
+    pointer-events: none;
+  }
+  .drawer-stats {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 10.5px; color: rgba(242,237,227,0.62);
+    font-variant-numeric: tabular-nums;
+  }
+  .drawer-stats div {
+    padding: 7px 8px; border-radius: 8px;
+    background: rgba(255,255,255,0.035);
+    border: 1px solid rgba(242,237,227,0.08);
+  }
+  .drawer-stats b { display: block; color: #f2ede3; font-size: 12px; font-weight: 500; margin-top: 2px; }
+  .drawer-btns { display: flex; gap: 6px; }
+  .drawer-btn {
+    flex: 1; padding: 8px 10px; border-radius: 8px;
+    border: 1px solid rgba(242,237,227,0.2);
+    background: rgba(242,237,227,0.07);
+    color: #f2ede3; cursor: pointer;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 10.5px; letter-spacing: 0.08em; text-transform: uppercase;
+    transition: background 0.18s, border-color 0.18s;
+  }
+  .drawer-btn:hover { background: rgba(242,237,227,0.16); border-color: rgba(242,237,227,0.45); }
+  .drawer-foot {
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 10px; line-height: 1.5; color: rgba(242,237,227,0.42);
+  }
+
+  /* Toast */
+  .toast {
+    position: fixed; left: 50%; top: 22px; transform: translateX(-50%) translateY(-14px);
+    padding: 7px 14px; border-radius: 999px;
+    background: rgba(242,237,227,0.95); color: #090a0e;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 11px; letter-spacing: 0.08em; font-weight: 600;
+    z-index: 20; opacity: 0; pointer-events: none;
+    transition: opacity 0.25s ease, transform 0.25s ease;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  @media (max-width: 780px) {
+    .telemetry-l, .telemetry-r { display: none; }
+    .btn-label { display: none; }
+    .icon-btn { padding: 0 9px; }
+    .spec-readout { min-width: 72px; font-size: 10px; }
+    .fusion-stat.hide-sm { display: none; }
+    .phase-btn { padding: 7px 10px; font-size: 10.5px; }
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="gl"></canvas>
+  <canvas id="overlay"></canvas>
+</div>
+
+<div class="tour-bar"><div class="tour-fill" id="tourFill"></div></div>
+
+<div class="hud">
+  <div class="hud-top">
+    <div class="brand">
+      <div class="element-lockup">
+        <span class="atomic-num">02</span>
+        <span class="sym">He</span>
+        <span class="mass">4.0026 u</span>
+      </div>
+      <div class="meta-line" id="phaseMeta">SUPERFLUID · 2.17 K · ZERO VISCOSITY</div>
+      <div class="meta-poem" id="phasePoem">Below the lambda point, matter forgets friction.</div>
+    </div>
+
+    <div class="actions">
+      <button class="icon-btn" id="tourBtn" title="Play 28-second cinematic sequence">
+        <svg viewBox="0 0 16 16" fill="currentColor" id="tourIcon"><path d="M4 2.8v10.4L13 8z"/></svg>
+        <span class="btn-label" id="tourLbl">Tour</span>
+      </button>
+      <button class="icon-btn" id="audioBtn" title="Toggle live procedural Web Audio synthesis">
+        <span class="eq-bars" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span class="btn-label" id="audioLbl">Sound</span>
+      </button>
+      <button class="icon-btn" id="labBtn" title="Physics controls, oscilloscope & embed code">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+          <path d="M2 4h12M2 8h12M2 12h12"/><circle cx="5.5" cy="4" r="1.5" fill="currentColor"/>
+          <circle cx="10.5" cy="8" r="1.5" fill="currentColor"/><circle cx="6.5" cy="12" r="1.5" fill="currentColor"/>
+        </svg>
+        <span class="btn-label">Lab</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="hud-bottom">
+    <!-- Phase-specific interactive bar -->
+    <div class="sub-bar is-hidden" id="subSpectrum">
+      <div class="spectrum-dock">
+        <div class="spec-strip" id="specStrip"></div>
+        <span class="spec-readout" id="specReadout">He-I ALL</span>
+        <button class="mini-pill" id="chordBtn" title="Arpeggiate Helium's visible spectrum">♪ Chord</button>
+      </div>
+    </div>
+
+    <div class="sub-bar is-hidden" id="subIgnition">
+      <div class="fusion-dock">
+        <button class="fuse-btn" id="fuseBtn">Fuse 3⁴He → ¹²C</button>
+        <div class="fusion-stat"><span>¹²C </span><span id="cCount" style="color:#ffd8a6">0</span></div>
+        <div class="fusion-stat hide-sm"><span>RELEASE </span><span id="mevCount" style="color:#ffd8a6">0.00 MeV</span></div>
+      </div>
+    </div>
+
+    <div class="sub-bar is-hidden" id="subAnatomy">
+      <div class="anatomy-dock">
+        <span>SLICE</span>
+        <input id="cutSlider" type="range" min="-1" max="1" step="0.005" value="0.02" />
+        <span id="cutReadout" style="min-width:34px;text-align:right;font-variant-numeric:tabular-nums">51%</span>
+        <button class="mini-pill" id="baseCycleBtn" title="Switch underlying state being sliced">He-II</button>
+      </div>
+    </div>
+
+    <div class="dock-row">
+      <div class="telemetry-l" id="telLeft">0 KB EXTERNAL · LIVE GLSL</div>
+      <nav class="phase-nav" aria-label="Physical state selector">
+        <button class="phase-btn active" data-phase="0"><span class="idx">01</span>Superfluid</button>
+        <button class="phase-btn" data-phase="1"><span class="idx">02</span>Spectrum</button>
+        <button class="phase-btn" data-phase="2"><span class="idx">03</span>Ignition</button>
+        <button class="phase-btn" data-phase="3"><span class="idx">04</span>Anatomy</button>
+      </nav>
+      <div class="telemetry-r" id="telRight">60 FPS · RAYMARCH</div>
+    </div>
+  </div>
+</div>
+
+<div class="whisper" id="whisper">Drag to orbit · Tap to pulse · Turn on sound</div>
+
+<aside class="drawer" id="drawer" aria-label="Optical physics lab">
+  <div class="drawer-head">
+    <span class="drawer-title">Optical Bench · Live</span>
+    <span class="drawer-tag" id="rendererTag">WEBGL1 · ES 1.0</span>
+  </div>
+
+  <div class="ctrl">
+    <div class="ctrl-row"><span>Refractive Index (n₂)</span><span id="iorVal">1.35</span></div>
+    <input id="iorSlider" type="range" min="1.05" max="1.90" step="0.01" value="1.35" />
+  </div>
+  <div class="ctrl">
+    <div class="ctrl-row"><span>Chromatic Dispersion</span><span id="dispVal">0.068</span></div>
+    <input id="dispSlider" type="range" min="0.000" max="0.160" step="0.002" value="0.068" />
+  </div>
+  <div class="ctrl">
+    <div class="ctrl-row"><span>Turbulence / Vortex</span><span id="turbVal">1.00×</span></div>
+    <input id="turbSlider" type="range" min="0.20" max="2.20" step="0.05" value="1.00" />
+  </div>
+  <div class="ctrl">
+    <div class="ctrl-row"><span> Chamber Radius</span><span id="scaleVal">1.00×</span></div>
+    <input id="scaleSlider" type="range" min="0.72" max="1.18" step="0.02" value="1.00" />
+  </div>
+
+  <div class="scope-wrap">
+    <span class="scope-lbl" id="scopeLbl">WAVEFORM · STANDBY</span>
+    <canvas id="scope"></canvas>
+  </div>
+
+  <div class="drawer-stats">
+    <div>SPEED OF SOUND<b>972 m/s (2.8× air)</b></div>
+    <div>BOILING POINT<b>4.222 K</b></div>
+    <div>FRAME RATE<b id="fpsStat">60 fps</b></div>
+    <div>PAYLOAD<b id="sizeStat">Self-contained</b></div>
+  </div>
+
+  <div class="drawer-btns">
+    <button class="drawer-btn" id="copyEmbedBtn">Copy Embed</button>
+    <button class="drawer-btn" id="resetBtn">Reset</button>
+  </div>
+
+  <div class="drawer-foot">
+    Zero external assets, fonts, audio, or libraries. Raymarched optics, Snell's-law RGB dispersion, NIST Helium emission lines, and procedural Web Audio reverb synthesized live in this single HTML file.
+  </div>
+</aside>
+
+<div class="toast" id="toast">Copied iframe embed snippet</div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* ───────────────────────────────────────────────────────────────────────────
+   * 1. REAL HELIUM PHYSICS CONSTANTS & NIST SPECTRAL LINES
+   * ─────────────────────────────────────────────────────────────────────────── */
+  function wavelengthToRGB(nm) {
+    let r = 0, g = 0, b = 0;
+    if (nm >= 380 && nm < 440) { r = -(nm - 440) / 60; g = 0; b = 1; }
+    else if (nm >= 440 && nm < 490) { r = 0; g = (nm - 440) / 50; b = 1; }
+    else if (nm >= 490 && nm < 510) { r = 0; g = 1; b = -(nm - 510) / 20; }
+    else if (nm >= 510 && nm < 580) { r = (nm - 510) / 70; g = 1; b = 0; }
+    else if (nm >= 580 && nm < 645) { r = 1; g = -(nm - 645) / 65; b = 0; }
+    else if (nm >= 645 && nm <= 780) { r = 1; g = 0; b = 0; }
+    let f = 1.0;
+    if (nm >= 380 && nm < 420) f = 0.35 + 0.65 * (nm - 380) / 40;
+    else if (nm >= 700 && nm <= 780) f = 0.35 + 0.65 * (780 - nm) / 80;
+    const adj = v => Math.pow(Math.max(0, v * f), 0.78);
+    return [adj(r), adj(g), adj(b)];
+  }
+  const rgbHex = c => `rgb(${Math.round(c[0]*255)},${Math.round(c[1]*255)},${Math.round(c[2]*255)})`;
+
+  // Authentic visible Helium-I emission lines (wavelength nm, energy eV, musical Hz mapped cleanly, label)
+  const HE_LINES = [
+    { nm: 388.9, ev: 3.19, hz: 783.99, label: '2³S–3³P' }, // G5
+    { nm: 447.1, ev: 2.77, hz: 659.25, label: '2³P–4³D' }, // E5
+    { nm: 471.3, ev: 2.63, hz: 587.33, label: '2³P–4³S' }, // D5
+    { nm: 501.6, ev: 2.47, hz: 523.25, label: '2¹S–3¹P' }, // C5
+    { nm: 587.5, ev: 2.11, hz: 440.00, label: 'D₃ · 1868' }, // A4 (famous solar discovery line)
+    { nm: 667.8, ev: 1.86, hz: 349.23, label: '2¹P–3¹D' }, // F4
+    { nm: 706.5, ev: 1.75, hz: 293.66, label: '2³P–3³S' }  // D4
+  ].map(l => ({ ...l, rgb: wavelengthToRGB(l.nm) }));
+
+  const PHASES = [
+    {
+      meta: 'SUPERFLUID · 2.17 K · ZERO VISCOSITY',
+      poem: 'Below the lambda point, matter forgets friction.',
+      hint: 'Drag to orbit · Tap to send a quantum ripple'
+    },
+    {
+      meta: 'EMISSION · 1868 · SOLAR D₃ 587.5 NM',
+      poem: 'Discovered in sunlight before anyone held it on Earth.',
+      hint: 'Touch glass to pull arcs · Sweep spectral lines to play'
+    },
+    {
+      meta: 'TRIPLE-ALPHA · 10⁸ K · 3⁴He → ¹²C',
+      poem: 'Dying stars fuse three helium nuclei into the carbon in your hand.',
+      hint: 'Tap or press Space to ignite a fusion flash'
+    },
+    {
+      meta: 'ANATOMY · LIVE SDF & SNELL OPTICS',
+      poem: 'Slide the laser blade across the running physics.',
+      hint: 'Drag the glowing slice blade left or right'
+    }
+  ];
+
+  /* ───────────────────────────────────────────────────────────────────────────
+   * 2. INTERACTIVE STATE
+   * ─────────────────────────────────────────────────────────────────────────── */
+  const state = {
+    phase: 0,           // active UI tab 0..3
+    basePhase: 0,       // underlying physical mode 0..2 (kept active under Anatomy!)
+    w: [1, 0, 0],       // smoothed weights for [superfluid, spectrum, ignition]
+    cutMix: 0,          // target 0 or 1
+    cutMixCur: 0,       // smoothed 0..1
+    cutX: 0.02,         // target slice plane X in object space
+    cutXCur: 0.02,      // smoothed slice plane X
+
+    yaw: 0.32, pitch: 0.16,
+    targetYaw: 0.32, targetPitch: 0.16,
+    camDist: 3.35,
+
+    pointerX: 0, pointerY: 0, // NDC -1..1
+    p3d: [0.25, 0.2, 0.85],
+    p3dTarget: [0.25, 0.2, 0.85],
+    pointerVel: 0,
+    isDown: false,
+    dragMode: 'orbit', // 'orbit' | 'slice'
+    lastX: 0, lastY: 0, downX: 0, downY: 0, downTime: 0,
+
+    pulseTime: -10,
+    pulseOrigin: [0, 0.2, 0.86],
+    fusionTime: -10,
+    shake: 0,
+    carbonCount: 0,
+    gammaRings: [],
+    floatingTexts: [],
+
+    specIdx: -1,        // -1 = natural He-I blend
+    specMix: 0,
+    specMixTarget: 0,
+    specRGB: [1.0, 0.72, 0.32],
+
+    ior: 1.35,
+    disp: 0.068,
+    turb: 1.0,
+    scale: 1.0,
+
+    interacted: false,
+    tour: false,
+    tourT: 0,
+    tourLastStage: -1,
+    tourNextFuse: 0,
+
+    audioOn: false,
+    audioEnergy: 0,
+
+    t: 0,
+    fps: 60,
+    renderScale: 1.0,
+    webglOk: false
+  };
+
+  /* ───────────────────────────────────────────────────────────────────────────
+   * 3. DOM REFERENCES
+   * ─────────────────────────────────────────────────────────────────────────── */
+  const glCanvas = document.getElementById('gl');
+  const ovCanvas = document.getElementById('overlay');
+  const ov = ovCanvas.getContext('2d');
+  const scopeCanvas = document.getElementById('scope');
+  const scopeCtx = scopeCanvas.getContext('2d');
+  const phaseMeta = document.getElementById('phaseMeta');
+  const phasePoem = document.getElementById('phasePoem');
+  const whisper = document.getElementById('whisper');
+  const tourBtn = document.getElementById('tourBtn');
+  const tourIcon = document.getElementById('tourIcon');
+  const tourLbl = document.getElementById('tourLbl');
+  const tourFill = document.getElementById('tourFill');
+  const audioBtn = document.getElementById('audioBtn');
+  const audioLbl = document.getElementById('audioLbl');
+  const labBtn = document.getElementById('labBtn');
+  const drawer = document.getElementById('drawer');
+  const telRight = document.getElementById('telRight');
+  const telLeft = document.getElementById('telLeft');
+  const fpsStat = document.getElementById('fpsStat');
+  const rendererTag = document.getElementById('rendererTag');
+  const sizeStat = document.getElementById('sizeStat');
+  const scopeLbl = document.getElementById('scopeLbl');
+  const toast = document.getElementById('toast');
+
+  const subSpectrum = document.getElementById('subSpectrum');
+  const subIgnition = document.getElementById('subIgnition');
+  const subAnatomy = document.getElementById('subAnatomy');
+  const specStrip = document.getElementById('specStrip');
+  const specReadout = document.getElementById('specReadout');
+  const chordBtn = document.getElementById('chordBtn');
+  const fuseBtn = document.getElementById('fuseBtn');
+  const cCount = document.getElementById('cCount');
+  const mevCount = document.getElementById('mevCount');
+  const cutSlider = document.getElementById('cutSlider');
+  const cutReadout = document.getElementById('cutReadout');
+  const baseCycleBtn = document.getElementById('baseCycleBtn');
+  const phaseBtns = Array.from(document.querySelectorAll('.phase-btn'));
+
+  const iorSlider = document.getElementById('iorSlider');
+  const dispSlider = document.getElementById('dispSlider');
+  const turbSlider = document.getElementById('turbSlider');
+  const scaleSlider = document.getElementById('scaleSlider');
+  const iorVal = document.getElementById('iorVal');
+  const dispVal = document.getElementById('dispVal');
+  const turbVal = document.getElementById('turbVal');
+  const scaleVal = document.getElementById('scaleVal');
+
+  // Show actual file byte length dynamically
+  try {
+    const kb = (document.documentElement.outerHTML.length / 1024).toFixed(0);
+    sizeStat.textContent = `${kb} KB · 1 file`;
+    telLeft.textContent = `0 KB EXTERNAL · ${kb} KB TOTAL`;
+  } catch (_) {}
+
+  // Build Fraunhofer emission buttons (hover previews, click locks!)
+  const specBtns = [];
+  let specLocked = -1;
+  HE_LINES.forEach((line, idx) => {
+    const b = document.createElement('button');
+    b.className = 'spec-line';
+    b.style.setProperty('--lc', rgbHex(line.rgb));
+    b.title = `${line.nm} nm · ${line.ev} eV · ${line.label}`;
+    b.setAttribute('aria-label', `${line.nm} nanometers`);
+    b.addEventListener('pointerenter', () => {
+      if (state.phase === 1 && !state.tour) selectSpectralLine(idx, true);
+    });
+    b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      markInteracted();
+      if (specLocked === idx) {
+        specLocked = -1;
+        selectSpectralLine(-1, false);
+      } else {
+        specLocked = idx;
+        selectSpectralLine(idx, true);
+      }
+    });
+    specStrip.appendChild(b);
+    specBtns.push(b);
+  });
+  specStrip.addEventListener('pointerleave', () => {
+    if (!state.tour && state.phase === 1) {
+      selectSpectralLine(specLocked, false);
+    }
+  });
+
+  function showToast(msg) {
+    toast.textContent = msg;
+    toast.classList.add('show');
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => toast.classList.remove('show'), 2100);
+  }
+
+  /* ───────────────────────────────────────────────────────────────────────────
+   * 4. PROCEDURAL WEB AUDIO ENGINE (Zero external MP3s!)
+   * ─────────────────────────────────────────────────────────────────────────── */
+  let ac = null, masterGain = null, analyser = null, reverb = null;
+  let sfGain = null, spGain = null, igGain = null, anGain = null;
+  let sfMod = null, spFilter = null, igFilter = null, anOsc = null;
+  let analyserData = null;
+
+  function createImpulseResponse(ctx, duration = 2.6, decay = 2.8) {
+    const rate = ctx.sampleRate;
+    const len = Math.floor(rate * duration);
+    const buf = ctx.createBuffer(2, len, rate);
+    for (let ch = 0; ch < 2; ch++) {
+      const data = buf.getChannelData(ch);
+      let last = 0;
+      for (let i = 0; i < len; i++) {
+        const t = i / len;
+        const env = Math.pow(1 - t, decay);
+        const w = (Math.random() * 2 - 1);
+        last = last * 0.55 + w * 0.45;
+        data[i] = last * env * (i < 900 ? i / 900 : 1);
+      }
+    }
+    return buf;
+  }
+
+  function createNoiseBuffer(ctx, brown = false) {
+    const len = ctx.sampleRate * 3;
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < len; i++) {
+      const w = Math.random() * 2 - 1;
+      if (brown) {
+        last = (last + 0.025 * w) / 1.025;
+        d[i] = last * 3.4;
+      } else {
+        d[i] = w;
+      }
+    }
+    return buf;
+  }
+
+  function initAudio() {
+    if (ac) return;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    ac = new AC();
+
+    const comp = ac.createDynamicsCompressor();
+    comp.threshold.value = -14;
+    comp.knee.value = 18;
+    comp.ratio.value = 4;
+
+    masterGain = ac.createGain();
+    masterGain.gain.value = 0.0001;
+
+    analyser = ac.createAnalyser();
+    analyser.fftSize = 256;
+    analyserData = new Uint8Array(analyser.frequencyBinCount);
+
+    reverb = ac.createConvolver();
+    reverb.buffer = createImpulseResponse(ac, 2.7, 2.9);
+    const revMix = ac.createGain();
+    revMix.gain.value = 0.42;
+
+    masterGain.connect(comp);
+    comp.connect(analyser);
+    analyser.connect(ac.destination);
+    reverb.connect(revMix);
+    revMix.connect(masterGain);
+
+    // Phase 0: Superfluid glass harmonic bowl drone
+    sfGain = ac.createGain(); sfGain.gain.value = 0.0;
+    const sf1 = ac.createOscillator(); sf1.type = 'sine'; sf1.frequency.value = 110;
+    const sf2 = ac.createOscillator(); sf2.type = 'sine'; sf2.frequency.value = 164.81;
+    const sf3 = ac.createOscillator(); sf3.type = 'triangle'; sf3.frequency.value = 329.63;
+    const sf3g = ac.createGain(); sf3g.gain.value = 0.09;
+    sfMod = ac.createBiquadFilter(); sfMod.type = 'lowpass'; sfMod.frequency.value = 620;
+    sf1.connect(sfMod); sf2.connect(sfMod); sf3.connect(sf3g); sf3g.connect(sfMod);
+    sfMod.connect(sfGain); sfGain.connect(masterGain); sfGain.connect(reverb);
+    sf1.start(); sf2.start(); sf3.start();
+
+    // Phase 1: Gas-discharge transformer hum + shimmering fizz
+    spGain = ac.createGain(); spGain.gain.value = 0.0;
+    const spOsc = ac.createOscillator(); spOsc.type = 'sawtooth'; spOsc.frequency.value = 120;
+    const spSub = ac.createOscillator(); spSub.type = 'sine'; spSub.frequency.value = 60;
+    const spNoise = ac.createBufferSource(); spNoise.buffer = createNoiseBuffer(ac, false); spNoise.loop = true;
+    const spNG = ac.createGain(); spNG.gain.value = 0.08;
+    spFilter = ac.createBiquadFilter(); spFilter.type = 'bandpass'; spFilter.frequency.value = 1100; spFilter.Q.value = 2.6;
+    const spHumLP = ac.createBiquadFilter(); spHumLP.type = 'lowpass'; spHumLP.frequency.value = 260;
+    const spHG = ac.createGain(); spHG.gain.value = 0.14;
+    spOsc.connect(spHumLP); spSub.connect(spHumLP); spHumLP.connect(spHG); spHG.connect(spGain);
+    spNoise.connect(spFilter); spFilter.connect(spNG); spNG.connect(spGain);
+    spGain.connect(masterGain);
+    spOsc.start(); spSub.start(); spNoise.start();
+
+    // Phase 2: Stellar convective Brownian rumble
+    igGain = ac.createGain(); igGain.gain.value = 0.0;
+    const igNoise = ac.createBufferSource(); igNoise.buffer = createNoiseBuffer(ac, true); igNoise.loop = true;
+    igFilter = ac.createBiquadFilter(); igFilter.type = 'lowpass'; igFilter.frequency.value = 180; igFilter.Q.value = 1.4;
+    const igDrone = ac.createOscillator(); igDrone.type = 'sawtooth'; igDrone.frequency.value = 55;
+    const igDG = ac.createGain(); igDG.gain.value = 0.12;
+    igNoise.connect(igFilter); igDrone.connect(igDG); igDG.connect(igFilter);
+    igFilter.connect(igGain); igGain.connect(masterGain); igGain.connect(reverb);
+    igNoise.start(); igDrone.start();
+
+    // Phase 3: Anatomy subtle optical scanner tone
+    anGain = ac.createGain(); anGain.gain.value = 0.0;
+    anOsc = ac.createOscillator(); anOsc.type = 'sine'; anOsc.frequency.value = 523.25;
+    const anG2 = ac.createGain(); anG2.gain.value = 0.08;
+    anOsc.connect(anG2); anG2.connect(anGain); anGain.connect(reverb); anGain.connect(masterGain);
+    anOsc.start();
+  }
+
+  function toggleAudio(forceState) {
+    const next = typeof forceState === 'boolean' ? forceState : !state.audioOn;
+    if (next) {
+      initAudio();
+      if (!ac) { showToast('Web Audio unavailable'); return; }
+      if (ac.state === 'suspended') ac.resume();
+      state.audioOn = true;
+      masterGain.gain.cancelScheduledValues(ac.currentTime);
+      masterGain.gain.setTargetAtTime(0.68, ac.currentTime, 0.12);
+      audioBtn.classList.add('active');
+      audioLbl.textContent = 'Live';
+      scopeLbl.textContent = 'WAVEFORM · LIVE SYNTH';
+      playBell(state.phase === 2 ? 220 : 587.33, 0.16, 1.3);
+    } else {
+      state.audioOn = false;
+      if (ac && masterGain) {
+        masterGain.gain.cancelScheduledValues(ac.currentTime);
+        masterGain.gain.setTargetAtTime(0.0001, ac.currentTime, 0.08);
+      }
+      audioBtn.classList.remove('active');
+      audioLbl.textContent = 'Sound';
+      scopeLbl.textContent = 'WAVEFORM · STANDBY';
+    }
+  }
+
+  function playBell(hz, amp = 0.14, dur = 1.6) {
+    if (!ac || !state.audioOn) return;
+    const now = ac.currentTime;
+    const o1 = ac.createOscillator();
+    const o2 = ac.createOscillator();
+    const g = ac.createGain();
+    o1.type = 'sine'; o1.frequency.setValueAtTime(hz, now);
+    o2.type = 'sine'; o2.frequency.setValueAtTime(hz * 2.756, now); // crystalline glass partial
+    const g2 = ac.createGain(); g2.gain.value = 0.14;
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.exponentialRampToValueAtTime(amp, now + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+    o1.connect(g); o2.connect(g2); g2.connect(g);
+    g.connect(masterGain); g.connect(reverb);
+    o1.start(now); o2.start(now);
+    o1.stop(now + dur + 0.05); o2.stop(now + dur + 0.05);
+  }
+
+  function playRipplePing(energy = 0.5) {
+    if (!ac || !state.audioOn) return;
+    const notes = [523.25, 659.25, 783.99, 987.77, 1174.66];
+    const hz = notes[Math.floor(Math.random() * notes.length)] * (0.98 + energy * 0.08);
+    playBell(hz, 0.10 + energy * 0.06, 1.8);
+  }
+
+  function playArcCrackle() {
+    if (!ac || !state.audioOn) return;
+    const now = ac.currentTime;
+    const osc = ac.createOscillator();
+    const g = ac.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(1400 + Math.random() * 1900, now);
+    osc.frequency.exponentialRampToValueAtTime(240, now + 0.045);
+    g.gain.setValueAtTime(0.045, now);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.055);
+    osc.connect(g); g.connect(masterGain);
+    osc.start(now); osc.stop(now + 0.06);
+  }
+
+  function playFusionBoom() {
+    if (!ac || !state.audioOn) return;
+    const now = ac.currentTime;
+    // Sub-bass solar ignition drop
+    const sub = ac.createOscillator();
+    const sg = ac.createGain();
+    sub.type = 'sine';
+    sub.frequency.setValueAtTime(132, now);
+    sub.frequency.exponentialRampToValueAtTime(32, now + 1.15);
+    sg.gain.setValueAtTime(0.001, now);
+    sg.gain.exponentialRampToValueAtTime(0.55, now + 0.02);
+    sg.gain.exponentialRampToValueAtTime(0.0001, now + 1.6);
+    sub.connect(sg); sg.connect(masterGain); sg.connect(reverb);
+    sub.start(now); sub.stop(now + 1.7);
+
+    // Carbon-12 Hoyle resonance harmonic chord
+    [261.63, 392.00, 493.88, 659.25].forEach((f, i) => {
+      setTimeout(() => playBell(f, 0.095 - i * 0.012, 2.4), i * 38);
+    });
+  }
+
+  function updateAudioMixer() {
+    if (!ac || !state.audioOn) return;
+    const now = ac.currentTime;
+    const cutW = state.cutMixCur;
+    const liveW = 1.0 - cutW * 0.55;
+    sfGain.gain.setTargetAtTime(state.w[0] * 0.24 * liveW, now, 0.14);
+    spGain.gain.setTargetAtTime(state.w[1] * 0.30 * liveW, now, 0.14);
+    igGain.gain.setTargetAtTime(state.w[2] * 0.34 * liveW, now, 0.14);
+    anGain.gain.setTargetAtTime(cutW * 0.16, now, 0.12);
+
+    if (sfMod) sfMod.frequency.setTargetAtTime(420 + state.pointerVel * 1100 + state.turb * 180, now, 0.08);
+    if (spFilter) spFilter.frequency.setTargetAtTime(800 + (state.pointerY * 0.5 + 0.5) * 1400, now, 0.08);
+    if (igFilter) igFilter.frequency.setTargetAtTime(140 + state.turb * 90 + Math.max(0, 1 - (state.t - state.fusionTime) * 0.7) * 520, now, 0.08);
+    if (anOsc) anOsc.frequency.setTargetAtTime(260 + (state.cutXCur * 0.5 + 0.5) * 520, now, 0.06);
+
+    if (analyser && analyserData) {
+      analyser.getByteTimeDomainData(analyserData);
+      let sum = 0;
+      for (let i = 0; i < analyserData.length; i++) {
+        const d = (analyserData[i] - 128) / 128;
+        sum += d * d;
+      }
+      const rms = Math.sqrt(sum / analyserData.length);
+      state.audioEnergy = state.audioEnergy * 0.8 + Math.min(1, rms * 3.4) * 0.2;
+    }
+  }
+
+  /* ───────────────────────────────────────────────────────────────────────────
+   * 5. WEBGL1 RAYMARCHED OPTICAL SHADER (100% GLSL ES 1.00 Portable!)
+   * ─────────────────────────────────────────────────────────────────────────── */
+  const VERT_SRC = `
+    attribute vec2 aPos;
+    varying vec2 vUv;
+    void main() {
+      vUv = aPos * 0.5 + 0.5;
+      gl_Position = vec4(aPos, 0.0, 1.0);
+    }
+  `;
+
+  const FRAG_SRC = `
+    #ifdef GL_FRAGMENT_PRECISION_HIGH
+    precision highp float;
+    #else
+    precision mediump float;
+    #endif
+
+    uniform vec2 uRes;
+    uniform float uTime;
+    uniform vec3 uCamPos;
+    uniform mat3 uCamMat;
+    uniform vec3 uW;           // [superfluid, spectrum, ignition]
+    uniform float uCutMix;     // 0..1 anatomy laser cutaway
+    uniform float uCutX;       // slice plane X in object space
+    uniform vec3 uPointer3D;
+    uniform float uPointerVel;
+    uniform float uPulseAge;
+    uniform vec3 uPulseOrigin;
+    uniform float uFusionAge;
+    uniform float uSpecMix;
+    uniform vec3 uSpecRGB;
+    uniform float uIor;
+    uniform float uDisp;
+    uniform float uTurb;
+    uniform float uScale;
+    uniform float uAudio;
+
+    const float FLOOR_Y = -1.16;
+
+    float hash21(vec2 p) {
+      p = fract(p * vec2(123.34, 456.21));
+      p += dot(p, p + 45.32);
+      return fract(p.x * p.y);
+    }
+    float hash31(vec3 p) {
+      p = fract(p * vec3(443.8975, 397.2973, 491.1871));
+      p += dot(p.zxy, p.yxz + 19.19);
+      return fract(p.x * p.y * p.z);
+    }
+    float noise3(vec3 p) {
+      vec3 i = floor(p);
+      vec3 f = fract(p);
+      f = f * f * (3.0 - 2.0 * f);
+      float n000 = hash31(i + vec3(0.0,0.0,0.0));
+      float n100 = hash31(i + vec3(1.0,0.0,0.0));
+      float n010 = hash31(i + vec3(0.0,1.0,0.0));
+      float n110 = hash31(i + vec3(1.0,1.0,0.0));
+      float n001 = hash31(i + vec3(0.0,0.0,1.0));
+      float n101 = hash31(i + vec3(1.0,0.0,1.0));
+      float n011 = hash31(i + vec3(0.0,1.0,1.0));
+      float n111 = hash31(i + vec3(1.0,1.0,1.0));
+      float nx00 = mix(n000, n100, f.x);
+      float nx10 = mix(n010, n110, f.x);
+      float nx01 = mix(n001, n101, f.x);
+      float nx11 = mix(n011, n111, f.x);
+      return mix(mix(nx00, nx10, f.y), mix(nx01, nx11, f.y), f.z);
+    }
+    float fbm3(vec3 p) {
+      float v = 0.0;
+      float a = 0.5;
+      for (int i = 0; i < 4; i++) {
+        v += a * noise3(p);
+        p = p * 2.03 + vec3(1.7, 9.2, 4.1);
+        a *= 0.5;
+      }
+      return v;
+    }
+    mat2 rot(float a) {
+      float c = cos(a), s = sin(a);
+      return mat2(c, -s, s, c);
+    }
+
+    vec3 blackbody(float t) {
+      vec3 c1 = vec3(0.14, 0.02, 0.01);
+      vec3 c2 = vec3(0.92, 0.22, 0.04);
+      vec3 c3 = vec3(1.00, 0.62, 0.14);
+      vec3 c4 = vec3(1.00, 0.94, 0.80);
+      vec3 c5 = vec3(0.86, 0.94, 1.00);
+      vec3 col = mix(c1, c2, smoothstep(0.0, 0.34, t));
+      col = mix(col, c3, smoothstep(0.28, 0.64, t));
+      col = mix(col, c4, smoothstep(0.58, 0.95, t));
+      col = mix(col, c5, smoothstep(0.92, 1.45, t));
+      return col;
+    }
+
+    // Dual-layer animated optical caustics on floor
+    float causticPattern(vec2 p, float t) {
+      vec2 a = p * 2.4;
+      float c = 0.0;
+      float w = 1.0;
+      for (int i = 0; i < 3; i++) {
+        a = rot(0.65 + float(i) * 0.42) * a;
+        float wave = sin(a.x * 1.4 + t * (1.1 + float(i) * 0.3) + cos(a.y * 1.3 - t * 0.9))
+                   + cos(a.y * 1.6 - t * 0.85 + sin(a.x * 1.2 + t * 0.7));
+        c += w * pow(max(0.0, 1.0 - abs(wave) * 0.62), 3.6);
+        a *= 1.48;
+        w *= 0.56;
+      }
+      return c;
+    }
+
+    float sq(float x) { return x * x; }
+
+    // Deformed liquid Helium / glass droplet SDF (continuous spherical harmonics + ripple!)
+    float sdDroplet(vec3 p) {
+      float r = 0.84 * uScale;
+      float dSphere = length(p) - r;
+      vec3 np = p / max(length(p), 1e-4);
+
+      float sf = uW.x;
+      float waveAmp = (0.044 + uPointerVel * 0.048 + uAudio * 0.032) * sf * uTurb;
+      float t = uTime;
+      float h =
+        sin(np.x * 4.2 + t * 1.7) * cos(np.y * 3.8 - t * 1.3) * 0.55 +
+        sin(np.z * 5.6 - t * 2.1 + np.x * 2.4) * 0.35 +
+        cos((np.y + np.z) * 6.5 + t * 2.5) * 0.22;
+
+      // Cursor capillary attraction bulge
+      float pd = length(np - normalize(uPointer3D + vec3(0.0, 0.0, 1e-4)));
+      float bulge = exp(-pd * pd * 6.5) * (0.045 + uPointerVel * 0.05) * sf;
+
+      // Expanding quantum Second-Sound ripple ring on tap
+      float ring = 0.0;
+      if (uPulseAge > 0.0 && uPulseAge < 3.4) {
+        float ang = acos(clamp(dot(np, normalize(uPulseOrigin + vec3(0.0,0.0,1e-4))), -1.0, 1.0));
+        float front = uPulseAge * 2.05;
+        float env = exp(-sq(ang - front) * 16.0) * exp(-uPulseAge * 1.25);
+        ring = sin((ang - front) * 14.0) * 0.062 * env;
+      }
+
+      // Boiling convective relief in stellar Ignition mode
+      float ig = uW.z;
+      float boil = 0.0;
+      if (ig > 0.01) {
+        boil = (fbm3(np * 3.2 + vec3(0.0, -t * 0.45, t * 0.3)) - 0.48) * 0.11 * ig * uTurb;
+      }
+
+      return dSphere - h * waveAmp - bulge - ring - boil;
+    }
+
+    vec3 calcNormal(vec3 p) {
+      vec2 e = vec2(0.0028, -0.0028);
+      return normalize(
+        e.xyy * sdDroplet(p + e.xyy) +
+        e.yyx * sdDroplet(p + e.yyx) +
+        e.yxy * sdDroplet(p + e.yxy) +
+        e.xxx * sdDroplet(p + e.xxx)
+      );
+    }
+
+    // Distance to 5 luminous quantized quantum vortex filaments inside He-II
+    float vortexGlow(vec3 p, float t) {
+      float g = 0.0;
+      float spin = t * (0.62 + uTurb * 0.35 + uPointerVel * 0.8);
+      for (int i = 0; i < 5; i++) {
+        float fi = float(i);
+        float sgn = (i == 0) ? 1.0 : -0.78;
+        float a = fi * 1.2566 + spin * sgn;
+        vec3 q = p;
+        q.xz = rot(a) * q.xz;
+        q.xy = rot(0.32 * sin(fi * 2.1 + t * 0.42) + 0.55 * (fi - 2.0) * 0.25) * q.xy;
+        float sway = 0.22 + 0.15 * sin(q.y * 4.5 + t * 1.8 + fi * 1.3);
+        vec2 c = vec2(sway * cos(q.y * 3.6 + fi + t * 1.2), sway * sin(q.y * 3.6 + fi + t * 1.2));
+        float d = length(q.xz - c);
+        float radialFade = smoothstep(0.84 * uScale, 0.12, length(p));
+        g += (0.0068 / (d * d + 0.0018)) * radialFade;
+      }
+      return g;
+    }
+
+    vec3 plasmaCol(int k) {
+      if (k == 0) return vec3(1.00, 0.72, 0.28); // 587.5 nm amber D3
+      if (k == 1) return vec3(1.00, 0.36, 0.38); // 667.8 nm coral crimson
+      if (k == 2) return vec3(0.45, 0.90, 0.72); // 501.6 nm emerald
+      if (k == 3) return vec3(0.42, 0.56, 1.00); // 447.1 nm sapphire
+      return vec3(0.95, 0.55, 0.30);             // warm apricot core
+    }
+
+    // Authentic Helium-I plasma filaments curving toward pointer inside glass tube
+    vec3 samplePlasma(vec3 ro, vec3 rd, float tMax) {
+      vec3 col = vec3(0.0);
+      vec3 tip = normalize(uPointer3D + vec3(0.0, 0.0, 1e-4)) * (0.76 * uScale);
+
+      float stepLen = tMax / 14.0;
+      float jitter = hash21(gl_FragCoord.xy + fract(uTime) * 17.0);
+      for (int i = 0; i < 14; i++) {
+        float tt = (float(i) + jitter) * stepLen;
+        vec3 p = ro + rd * tt;
+        float r = length(p);
+        if (r > 0.86 * uScale) continue;
+        float env = smoothstep(0.85 * uScale, 0.25 * uScale, r);
+
+        for (int k = 0; k < 5; k++) {
+          float fk = float(k);
+          float s = clamp(r / (0.82 * uScale), 0.0, 1.0);
+          vec3 target = tip;
+          if (k > 0) {
+            float ang = fk * 1.57 + uTime * (0.55 + fk * 0.14);
+            float el = sin(uTime * 0.7 + fk * 2.1) * 0.55;
+            vec3 freeDir = normalize(vec3(cos(ang)*cos(el), sin(el), sin(ang)*cos(el)));
+            target = mix(freeDir * 0.77 * uScale, tip, 0.42);
+          }
+          // Curved arcing path with live jitter
+          vec3 arc = target * s;
+          float wiggle = sin(s * 9.0 - uTime * (6.2 + fk) + fk * 1.9);
+          float wiggle2 = cos(s * 7.5 + uTime * (5.4 - fk * 0.3) + fk * 2.7);
+          arc += vec3(wiggle, wiggle2, -wiggle * 0.7) * (0.06 + 0.06 * uTurb) * sin(s * 3.14159);
+          float d = length(p - arc);
+          float glow = 0.00058 / (d * d + 0.00055);
+          vec3 lc = mix(plasmaCol(k), uSpecRGB, uSpecMix);
+          // White-hot core filament
+          col += (lc * glow + vec3(1.0, 0.96, 0.9) * pow(max(glow, 0.0), 1.9) * 0.28) * env * stepLen * 2.4;
+        }
+        // Soft internal helium gas ionization glow
+        vec3 baseGas = mix(vec3(1.0, 0.56, 0.34), uSpecRGB, uSpecMix);
+        float core = exp(-r * r * 6.5);
+        col += baseGas * core * (0.50 + 0.28 * uAudio) * stepLen;
+      }
+      return col;
+    }
+
+    // Studio softbox lighting + deep obsidian museum backdrop
+    vec3 studioEnv(vec3 d) {
+      vec3 bg = mix(vec3(0.0025, 0.0032, 0.006), vec3(0.011, 0.015, 0.024), smoothstep(-0.35, 0.75, d.y));
+      // Warm-gold subtle key glow in Ignition, pearlescent cyan in Superfluid
+      bg += vec3(0.012, 0.024, 0.044) * uW.x * exp(-sq(d.y - 0.15) * 5.0);
+      bg += mix(vec3(0.028, 0.012, 0.008), uSpecRGB * 0.045, uSpecMix) * uW.y * exp(-sq(d.y) * 3.5);
+      bg += vec3(0.048, 0.016, 0.005) * uW.z * exp(-sq(d.y) * 2.8);
+
+      // Curved photographic softbox strips (instant Leica realism on glass!)
+      vec3 keyDir = normalize(vec3(-0.55, 0.68, 0.48));
+      float box1 = smoothstep(0.84, 0.96, dot(d, keyDir)) * smoothstep(0.99, 0.94, abs(d.x + 0.42));
+      float box2 = smoothstep(0.76, 0.92, dot(d, normalize(vec3(0.78, 0.28, 0.55))));
+      float rim  = smoothstep(0.86, 0.985, dot(d, normalize(vec3(0.1, 0.85, -0.5))));
+      bg += vec3(1.65, 1.58, 1.50) * box1 * 1.22;
+      bg += vec3(0.78, 0.94, 1.24) * box2 * 0.70;
+      bg += vec3(1.20, 1.00, 0.84) * rim * 0.54;
+      return bg;
+    }
+
+    // Dark anodized optical bench + projected chromatic caustics
+    vec3 renderFloor(vec3 ro, vec3 rd) {
+      float tf = (FLOOR_Y - ro.y) / min(rd.y, -0.0005);
+      if (tf <= 0.0 || rd.y >= -0.0005) return vec3(0.0);
+      vec3 fp = ro + rd * tf;
+      float r = length(fp.xz);
+      if (r > 18.0) return vec3(0.0);
+
+      // Subtle concentric interferometer table engravings (NOT a loud neon grid!)
+      float brushed = 0.95 + 0.05 * sin(r * 160.0 + noise3(vec3(fp.xz * 8.0, 1.0)) * 2.0);
+      vec3 mat = vec3(0.025, 0.028, 0.036) * brushed;
+      float ringLine = smoothstep(0.011, 0.002, abs(fract(r * 1.0 + 0.02) - 0.5) * 2.0) * smoothstep(5.5, 0.6, r);
+      float axisLine = (smoothstep(0.008, 0.001, abs(fp.x)) + smoothstep(0.008, 0.001, abs(fp.z))) * smoothstep(4.2, 0.8, r);
+      mat += vec3(0.065, 0.072, 0.088) * (ringLine * 0.28 + axisLine * 0.16);
+
+      // Soft contact shadow directly under sphere
+      float shadow = smoothstep(0.28 * uScale, 1.25 * uScale, r);
+      mat *= mix(0.26, 1.0, shadow);
+
+      // Chromatic projected caustics (Superfluid He-II beauty!)
+      float cMask = exp(-sq(r - 0.68 * uScale) * 1.65) + 0.68 * exp(-r * r * 1.8);
+      vec2 cp = fp.xz - normalize(vec2(-0.55, 0.48)) * 0.28;
+      float shift = uDisp * 1.9;
+      float cR = causticPattern(cp + vec2(shift, 0.0), uTime);
+      float cG = causticPattern(cp, uTime);
+      float cB = causticPattern(cp - vec2(shift, 0.0), uTime);
+      vec3 caustics = vec3(cR, cG, cB) * cMask * (0.56 + uAudio * 0.35);
+
+      // Ripple caustic flash on tap
+      if (uPulseAge > 0.0 && uPulseAge < 3.0) {
+        float pr = uPulseAge * 1.55;
+        float pring = exp(-sq(r - pr) * 14.0) * exp(-uPulseAge * 1.2);
+        caustics += vec3(0.85, 0.96, 1.0) * pring * 0.78;
+      }
+
+      vec3 lightCol = vec3(0.0);
+      lightCol += mix(vec3(0.86, 0.96, 1.0), vec3(1.0, 0.88, 0.68), 0.22) * caustics * uW.x * 1.15;
+      // Warm gas-discharge floor bounce in Spectrum mode
+      vec3 spFloor = mix(vec3(1.0, 0.62, 0.34), uSpecRGB, uSpecMix);
+      lightCol += spFloor * exp(-r * r * 0.45) * 0.38 * uW.y;
+      lightCol += caustics * spFloor * 0.38 * uW.y;
+      // Molten stellar bounce in Ignition mode
+      float fBoost = 1.0 + max(0.0, 1.0 - uFusionAge * 0.9) * 1.45;
+      lightCol += vec3(1.0, 0.46, 0.14) * exp(-r * r * 0.32) * 0.64 * fBoost * uW.z;
+      if (uFusionAge > 0.0 && uFusionAge < 2.2) {
+        float sr = uFusionAge * 2.8;
+        lightCol += vec3(1.0, 0.78, 0.38) * exp(-sq(r - sr) * 8.0) * exp(-uFusionAge * 1.6) * 0.95;
+      }
+      // Subtle cyan laser projection line on floor in Anatomy mode
+      if (uCutMix > 0.01) {
+        float laserLine = exp(-sq(fp.x - uCutX) * 900.0) * smoothstep(3.5, 0.3, abs(fp.z));
+        lightCol += vec3(0.45, 0.92, 1.0) * laserLine * uCutMix * 1.35;
+      }
+
+      float fade = exp(-r * 0.18);
+      return (mat + lightCol) * fade;
+    }
+
+    vec3 sampleEnvWithFloor(vec3 p, vec3 d) {
+      vec3 env = studioEnv(d);
+      if (d.y < -0.02) {
+        env = mix(env, renderFloor(p, d) * 1.55, smoothstep(-0.02, -0.25, d.y));
+      }
+      return env;
+    }
+
+    // Beauty shader on the solid sphere / glass chamber
+    vec3 shadeBeauty(vec3 p, vec3 n, vec3 rd) {
+      vec3 v = -rd;
+      float ndv = clamp(dot(n, v), 0.0, 1.0);
+      float fres = pow(max(1.0 - ndv, 0.0), 3.4);
+      vec3 reflDir = reflect(rd, n);
+      vec3 refl = sampleEnvWithFloor(p, reflDir);
+
+      // Thin-film soap-bubble iridescence (subtle museum restraint!)
+      vec3 irid = 0.5 + 0.5 * cos(6.28318 * (ndv * 1.15 + uTime * 0.07 + vec3(0.0, 0.33, 0.67)));
+      refl = mix(refl, refl * (0.75 + 0.55 * irid), fres * 0.44);
+
+      // ── 01 SUPERFLUID He-II ──
+      vec3 colSF = vec3(0.0);
+      if (uW.x > 0.005) {
+        float iR = max(uIor - uDisp, 1.01);
+        float iG = uIor;
+        float iB = uIor + uDisp;
+        vec3 rr = refract(rd, n, 1.0 / iR);
+        vec3 rg = refract(rd, n, 1.0 / iG);
+        vec3 rb = refract(rd, n, 1.0 / iB);
+        if (length(rr) < 0.01) rr = reflDir;
+        if (length(rg) < 0.01) rg = reflDir;
+        if (length(rb) < 0.01) rb = reflDir;
+
+        // Beer-Lambert liquid helium crystal tint + background/floor refraction
+        vec3 bgRefr = vec3(
+          sampleEnvWithFloor(p, rr).r,
+          sampleEnvWithFloor(p, rg).g,
+          sampleEnvWithFloor(p, rb).b
+        );
+        // Sample internal swirling quantum vortex filaments along dispersed RGB chords
+        float vR = 0.0, vG = 0.0, vB = 0.0;
+        for (int i = 0; i < 6; i++) {
+          float stepD = 0.14 + float(i) * 0.21;
+          vR += vortexGlow(p + rr * stepD, uTime) * 0.064;
+          vG += vortexGlow(p + rg * stepD, uTime) * 0.064;
+          vB += vortexGlow(p + rb * stepD, uTime) * 0.064;
+        }
+        vec3 vortexCol = vec3(vR * 0.85, vG * 0.98, vB * 1.24) * (0.78 + uAudio * 0.45);
+        // Delicate warm pearl inner scatter
+        float sss = pow(max(0.0, dot(rd, normalize(vec3(-0.55, 0.68, 0.48)))), 2.5);
+        vec3 bodyTint = vec3(0.72, 0.90, 1.0);
+        vec3 refr = bgRefr * bodyTint * 0.92 + vortexCol + vec3(0.16, 0.28, 0.42) * sss * 0.50;
+        // Edge chromatic prism dispersion rim
+        vec3 dispRim = vec3(
+          pow(max(1.0 - max(dot(n, -rr), 0.0), 0.0), 4.0),
+          pow(max(1.0 - ndv, 0.0), 3.8),
+          pow(max(1.0 - max(dot(n, -rb), 0.0), 0.0), 3.2)
+        ) * vec3(1.18, 0.92, 1.48) * (0.28 + uDisp * 4.0);
+        // Specular glint from overhead softbox
+        float spec = pow(max(dot(reflDir, normalize(vec3(-0.55, 0.68, 0.48))), 0.0), 96.0);
+        colSF = mix(refr, refl, clamp(fres * 0.88 + 0.06, 0.0, 0.95)) + dispRim + vec3(1.62, 1.56, 1.50) * spec;
+      }
+
+      // ── 02 SPECTRUM He-I DISCHARGE ──
+      vec3 colSP = vec3(0.0);
+      if (uW.y > 0.005) {
+        vec3 gasCol = samplePlasma(p, rd, 1.75 * uScale);
+        vec3 glassTint = mix(vec3(1.0, 0.72, 0.46), uSpecRGB, uSpecMix);
+        float spec = pow(max(dot(reflDir, normalize(vec3(-0.55, 0.68, 0.48))), 0.0), 110.0);
+        // Polar brass electrode caps on chamber silhouette
+        float poleCap = smoothstep(0.91, 0.945, abs(n.y));
+        vec3 brass = vec3(0.76, 0.58, 0.32) * (0.35 + 0.85 * max(dot(n, normalize(vec3(-0.5, 0.7, 0.5))), 0.0));
+        vec3 shell = gasCol * 1.18 + refl * (fres * 0.95 + 0.08) + glassTint * fres * 0.68 + vec3(1.4) * spec;
+        colSP = mix(shell, brass, poleCap * 0.92);
+      }
+
+      // ── 03 IGNITION TRIPLE-ALPHA ──
+      vec3 colIG = vec3(0.0);
+      if (uW.z > 0.005) {
+        vec3 sp = p * (3.1 / max(uScale, 0.5));
+        float warp = fbm3(sp + vec3(uTime * 0.32, -uTime * 0.42, uTime * 0.25));
+        float gran = fbm3(sp * 1.9 + warp * 2.2 * uTurb - vec3(0.0, uTime * 0.55, 0.0));
+        float flash = (uFusionAge > 0.0 && uFusionAge < 1.8) ? exp(-uFusionAge * 2.8) : 0.0;
+        float temp = 0.18 + gran * 0.88 + (1.0 - ndv) * 0.22 + flash * 0.58 + uAudio * 0.14;
+        // Incandescent convective cells + rich amber rim corona (prevents whiteout)
+        colIG = blackbody(temp) * (1.12 + flash * 0.65);
+        colIG += vec3(1.0, 0.38, 0.08) * pow(max(1.0 - ndv, 0.0), 2.3) * 0.88;
+      }
+
+      return colSF * uW.x + colSP * uW.y + colIG * uW.z;
+    }
+
+    // Mathematical SDF cross-section plane shader (high-contrast even over 10⁸ K star!)
+    vec3 shadeAnatomyPlane(vec3 p) {
+      float d = sdDroplet(p);
+      vec3 basePlate = vec3(0.022, 0.042, 0.068);
+
+      // Crisp concentric SDF distance iso-contours
+      float ring = smoothstep(0.022, 0.004, abs(fract(d * 6.0) - 0.5) * 2.0);
+      float fine = smoothstep(0.026, 0.005, abs(fract(d * 24.0) - 0.5) * 2.0);
+      float zeroIso = smoothstep(0.022, 0.003, abs(d));
+
+      // Interior thermal / vortex field heatmap (clamped dark-rich so cyan lines pop!)
+      float inside = smoothstep(0.016, -0.016, d);
+      float r = length(p);
+      float field = clamp(
+        vortexGlow(p, uTime) * 0.12 * uW.x +
+        exp(-r * r * 3.8) * 0.72 * uW.y +
+        fbm3(p * 3.2 + vec3(0.0, -uTime * 0.4, 0.0)) * 0.85 * uW.z,
+        0.0, 0.95
+      );
+      vec3 fieldCol = mix(vec3(0.08, 0.42, 0.68), vec3(0.72, 0.34, 0.09), clamp(uW.z * 0.85 + uW.y * 0.45, 0.0, 1.0));
+      vec3 col = mix(basePlate, fieldCol * (0.35 + field * 0.78), inside * 0.68);
+
+      // Precision optical calibration contours
+      col += vec3(0.36, 0.88, 1.0) * (ring * 0.62 + fine * 0.16);
+      col += vec3(0.95, 0.99, 1.0) * zeroIso * 1.45;
+      return col * inside;
+    }
+
+    // Architectural surface wireframe + normal-tinted shell for Anatomy right half
+    vec3 shadeAnatomyShell(vec3 p, vec3 n, vec3 rd) {
+      float ndv = clamp(dot(n, -rd), 0.0, 1.0);
+      float fres = pow(max(1.0 - ndv, 0.0), 2.2);
+      // Desaturated Leica technical normal tint
+      vec3 nTint = mix(vec3(0.08, 0.15, 0.24), n * 0.5 + 0.5, 0.38);
+      // Crisp polar latitude / longitude geodesic wireframe
+      float theta = atan(p.z, p.x);
+      float phi = acos(clamp(p.y / max(length(p), 1e-4), -1.0, 1.0));
+      float lat = smoothstep(0.055, 0.010, abs(fract(phi * 3.8197) - 0.5) * 2.0);
+      float lon = smoothstep(0.062, 0.012, abs(fract(theta * 3.1831) - 0.5) * 2.0);
+      float wire = max(lat, lon);
+      vec3 col = nTint * (0.28 + fres * 0.72) + vec3(0.46, 0.92, 1.0) * wire * (0.58 + fres * 0.62);
+      return col;
+    }
+
+    void main() {
+      vec2 uv = (gl_FragCoord.xy - 0.5 * uRes) / min(uRes.x, uRes.y);
+      // Subtle barrel refraction pulse on fusion ignition
+      float fDist = length(uv);
+      if (uFusionAge > 0.0 && uFusionAge < 1.5) {
+        float wave = exp(-sq(fDist - uFusionAge * 1.1) * 32.0) * exp(-uFusionAge * 2.6);
+        uv -= normalize(uv + 1e-5) * wave * 0.018;
+      }
+
+      vec3 ro = uCamPos;
+      vec3 camR = uCamMat[0]; // camera-relative horizontal right axis!
+      vec3 rd = normalize(uCamMat * vec3(uv, 1.72));
+
+      vec3 col = studioEnv(rd);
+      float floorT = (rd.y < -0.002) ? (FLOOR_Y - ro.y) / rd.y : 1e5;
+      if (floorT > 0.0 && floorT < 40.0) {
+        vec3 fc = renderFloor(ro, rd);
+        float fog = exp(-floorT * 0.065);
+        col = mix(col, fc, fog);
+      }
+
+      // Fast analytic bounding-sphere cull
+      float bR = 1.65 * uScale;
+      float b = dot(ro, rd);
+      float disc = b * b - (dot(ro, ro) - bR * bR);
+
+      if (disc > 0.0) {
+        float sqrtD = sqrt(disc);
+        float tStart = max(0.0, -b - sqrtD);
+        float tEnd = -b + sqrtD;
+
+        // Raymarch beauty droplet
+        float t = tStart;
+        bool hit = false;
+        float minD = 1e5;
+        vec3 hp = ro;
+        for (int i = 0; i < 40; i++) {
+          hp = ro + rd * t;
+          float d = sdDroplet(hp);
+          minD = min(minD, d);
+          if (d < 0.0025) { hit = true; break; }
+          t += max(d * 0.90, 0.014);
+          if (t > tEnd) break;
+        }
+
+        // Camera-aligned laser cutaway coordinate: left = beauty, right = wireframe + SDF seam!
+        bool showCut = (uCutMix > 0.01);
+        float cutX = uCutX * 0.86 * uScale;
+        if (hit && t < floorT) {
+          vec3 n = calcNormal(hp);
+          float projX = dot(hp, camR);
+          float onRight = showCut ? smoothstep(cutX - 0.008, cutX + 0.008, projX) * uCutMix : 0.0;
+          vec3 beauty = shadeBeauty(hp, n, rd);
+          vec3 surfCol = beauty;
+
+          if (onRight > 0.001) {
+            vec3 shell = shadeAnatomyShell(hp, n, rd);
+            // Overlay crisp SDF cross-section contour rings cleanly onto right half interior!
+            float ringX = smoothstep(0.032, 0.004, abs(fract(length(hp.yz) * 5.0 + 0.1) - 0.5) * 2.0);
+            vec3 sliceFace = shadeAnatomyPlane(vec3(dot(hp, camR) * 0.18, hp.y, hp.z * 0.35));
+            vec3 rightMix = mix(shell, mix(shell, sliceFace, 0.52) + vec3(0.42, 0.92, 1.0) * ringX * 0.14, 0.72);
+            surfCol = mix(beauty, rightMix, onRight);
+          }
+
+          // Blazing cyan-ivory laser seam where blade slices surface
+          if (showCut) {
+            float seam = exp(-sq(projX - cutX) * 1400.0);
+            surfCol += vec3(0.62, 0.96, 1.0) * seam * uCutMix * 1.55;
+          }
+          col = surfCol;
+        } else if (minD < 0.016) {
+          // Subtle analytical anti-aliased edge feathering to eliminate silhouette stair-stepping!
+          vec3 nEdge = calcNormal(ro + rd * clamp(-b, tStart, tEnd));
+          float aa = smoothstep(0.016, 0.0, minD);
+          vec3 rimTint = mix(vec3(0.68, 0.88, 1.0), vec3(1.0, 0.62, 0.24), uW.z);
+          rimTint = mix(rimTint, mix(vec3(1.0, 0.72, 0.42), uSpecRGB, uSpecMix), uW.y);
+          float fresE = pow(max(1.0 - clamp(dot(nEdge, -rd), 0.0, 1.0), 0.0), 2.0);
+          col = mix(col, rimTint * (0.35 + fresE * 0.55), aa * 0.35);
+        }
+
+        // Volumetric soft optical halos & solar corona!
+        float closestDist = length(ro + rd * clamp(-b, 0.0, 20.0));
+        float normR = closestDist / max(0.84 * uScale, 0.3);
+
+        // Spectrum gas-discharge outer glow
+        if (uW.y > 0.01) {
+          vec3 haloCol = mix(vec3(1.0, 0.58, 0.32), uSpecRGB, uSpecMix);
+          float h = exp(-max(normR - 0.92, 0.0) * 3.4) * smoothstep(0.6, 1.02, normR);
+          col += haloCol * h * (0.42 + uAudio * 0.22) * uW.y;
+        }
+        // Ignition roaring solar corona & magnetic prominence glow
+        if (uW.z > 0.01) {
+          float flash = (uFusionAge > 0.0 && uFusionAge < 1.8) ? exp(-uFusionAge * 2.6) : 0.0;
+          vec3 cp = ro + rd * clamp(-b, 0.0, 20.0);
+          float cNoise = 0.72 + 0.52 * fbm3(normalize(cp + 1e-4) * 3.4 + vec3(uTime * 0.3, -uTime * 0.5, 0.0));
+          float cor = exp(-max(normR - 0.85, 0.0) * (2.8 - flash * 0.45)) * cNoise;
+          col += mix(vec3(1.0, 0.30, 0.05), vec3(1.0, 0.74, 0.32), exp(-max(normR - 0.9, 0.0) * 4.2)) * cor * (0.62 + flash * 0.52) * uW.z;
+          // Expanding relativistic gamma shockwave ring!
+          if (uFusionAge > 0.0 && uFusionAge < 2.2) {
+            float sr = 0.9 + uFusionAge * 1.45;
+            float ring = exp(-sq(normR - sr) * 52.0) * exp(-uFusionAge * 1.65);
+            col += vec3(1.0, 0.82, 0.46) * ring * 0.95 * uW.z;
+          }
+        }
+        // Subtle pearl rim lift around superfluid sphere
+        if (uW.x > 0.01 && !hit) {
+          float aura = exp(-max(normR - 0.98, 0.0) * 5.2);
+          col += vec3(0.45, 0.72, 0.95) * aura * 0.14 * uW.x;
+        }
+      }
+
+      // ACES Filmic Tone Mapping for museum-grade highlight roll-off
+      col = max(col, vec3(0.0));
+      col = (col * (2.51 * col + 0.03)) / (col * (2.43 * col + 0.59) + 0.14);
+      // Gentle vignette
+      float vig = 1.0 - smoothstep(0.62, 1.48, length(uv * vec2(0.85, 1.0)));
+      col *= mix(0.64, 1.0, vig);
+      // Gamma + anti-banding dither
+      col = pow(clamp(col, 0.0, 1.0), vec3(1.0 / 2.2));
+      col += (hash21(gl_FragCoord.xy + fract(uTime)) - 0.5) * 0.008;
+
+      gl_FragColor = vec4(col, 1.0);
+    }
+  `;
+
+  let gl = null, prog = null, locs = {};
+
+  function compileShader(type, src) {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, src);
+    gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+      console.error('Shader error:', gl.getShaderInfoLog(s));
+      return null;
+    }
+    return s;
+  }
+
+  function initWebGL() {
+    try {
+      gl = glCanvas.getContext('webgl', { antialias: false, alpha: false, powerPreference: 'high-performance' })
+        || glCanvas.getContext('experimental-webgl');
+      if (!gl) return false;
+      const vs = compileShader(gl.VERTEX_SHADER, VERT_SRC);
+      const fs = compileShader(gl.FRAGMENT_SHADER, FRAG_SRC);
+      if (!vs || !fs) return false;
+      prog = gl.createProgram();
+      gl.attachShader(prog, vs);
+      gl.attachShader(prog, fs);
+      gl.linkProgram(prog);
+      if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+        console.error('Link error:', gl.getProgramInfoLog(prog));
+        return false;
+      }
+      gl.useProgram(prog);
+      const buf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+      const aPos = gl.getAttribLocation(prog, 'aPos');
+      gl.enableVertexAttribArray(aPos);
+      gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+
+      ['uRes','uTime','uCamPos','uCamMat','uW','uCutMix','uCutX','uPointer3D','uPointerVel',
+       'uPulseAge','uPulseOrigin','uFusionAge','uSpecMix','uSpecRGB','uIor','uDisp','uTurb',
+       'uScale','uAudio'].forEach(n => { locs[n] = gl.getUniformLocation(prog, n); });
+
+      state.webglOk = true;
+      rendererTag.textContent = 'WEBGL1 · ES 1.0';
+      return true;
+    } catch (e) {
+      console.error(e);
+      return false;
+    }
+  }
+
+  /* ───────────────────────────────────────────────────────────────────────────
+   * 6. 3D CAMERA MATH (shared identically by WebGL & Canvas2D Snell's overlay!)
+   * ─────────────────────────────────────────────────────────────────────────── */
+  function getCamera() {
+    const w = window.innerWidth, h = window.innerHeight;
+    const aspect = w / Math.max(h, 1);
+    const baseDist = aspect < 0.85 ? 5.65 : aspect < 1.15 ? 4.95 : 4.55;
+    const shakeX = state.shake * Math.sin(state.t * 47.0) * 0.05;
+    const shakeY = state.shake * Math.cos(state.t * 53.0) * 0.04;
+    const cy = Math.cos(state.yaw), sy = Math.sin(state.yaw);
+    const cp = Math.cos(state.pitch), sp = Math.sin(state.pitch);
+    const dist = baseDist;
+    const pos = [sy * cp * dist + shakeX, sp * dist + 0.14 + shakeY, cy * cp * dist];
+    const target = [0, -0.14, 0];
+    // forward = norm(target - pos)
+    const fx = target[0]-pos[0], fy = target[1]-pos[1], fz = target[2]-pos[2];
+    const fl = Math.hypot(fx, fy, fz);
+    const F = [fx/fl, fy/fl, fz/fl];
+    // right = norm(cross(F, up))
+    const rx = -F[2], ry = 0, rz = F[0];
+    const rl = Math.hypot(rx, rz) || 1;
+    const R = [rx/rl, 0, rz/rl];
+    // up = cross(R, F)
+    const U = [
+      R[1]*F[2] - R[2]*F[1],
+      R[2]*F[0] - R[0]*F[2],
+      R[0]*F[1] - R[1]*F[0]
+    ];
+    return { pos, F, R, U, mat: [R[0],R[1],R[2], U[0],U[1],U[2], F[0],F[1],F[2]] };
+  }
+
+  function project3D(p, cam) {
+    const w = window.innerWidth, h = window.innerHeight;
+    const m = Math.min(w, h);
+    const vx = p[0]-cam.pos[0], vy = p[1]-cam.pos[1], vz = p[2]-cam.pos[2];
+    const cx = vx*cam.R[0] + vy*cam.R[1] + vz*cam.R[2];
+    const cy = vx*cam.U[0] + vy*cam.U[1] + vz*cam.U[2];
+    const cz = vx*cam.F[0] + vy*cam.F[1] + vz*cam.F[2];
+    if (cz <= 0.1) return null;
+    const f = 1.72;
+    return [w * 0.5 + (cx / cz) * f * m, h * 0.5 - (cy / cz) * f * m, cz];
+  }
+
+  /* ───────────────────────────────────────────────────────────────────────────
+   * 7. CANVAS2D OPTICAL OVERLAY (Snell's Law, Alpha Orbits, Slice Handle + Fallback!)
+   * ─────────────────────────────────────────────────────────────────────────── */
+  function resizeAll() {
+    const w = window.innerWidth, h = window.innerHeight;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    ovCanvas.width = Math.round(w * dpr);
+    ovCanvas.height = Math.round(h * dpr);
+    ov.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    if (gl) {
+      const s = Math.min(dpr, 1.5) * state.renderScale;
+      glCanvas.width = Math.max(240, Math.round(w * s));
+      glCanvas.height = Math.max(180, Math.round(h * s));
+      gl.viewport(0, 0, glCanvas.width, glCanvas.height);
+    }
+
+    const scW = scopeCanvas.clientWidth || 260;
+    const scH = scopeCanvas.clientHeight || 54;
+    scopeCanvas.width = Math.round(scW * dpr);
+    scopeCanvas.height = Math.round(scH * dpr);
+    scopeCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function refract2D(dx, dy, nx, ny, eta) {
+    const cosI = -(dx*nx + dy*ny);
+    const sinT2 = eta*eta * (1 - cosI*cosI);
+    if (sinT2 > 1) return null;
+    const cosT = Math.sqrt(1 - sinT2);
+    return [eta*dx + (eta*cosI - cosT)*nx, eta*dy + (eta*cosI - cosT)*ny];
+  }
+
+  function drawTag(txt, x, y, color = '#9fe9ff', align = 'left') {
+    ov.save();
+    ov.font = '10.5px ui-monospace, Menlo, monospace';
+    const w = ov.measureText(txt).width + 10;
+    const rx = align === 'center' ? x - w * 0.5 : align === 'right' ? x - w : x - 5;
+    ov.fillStyle = 'rgba(6, 10, 16, 0.78)';
+    ov.beginPath();
+    if (ov.roundRect) ov.roundRect(rx, y - 12, w, 17, 4);
+    else ov.rect(rx, y - 12, w, 17);
+    ov.fill();
+    ov.fillStyle = color;
+    ov.textAlign = align;
+    ov.fillText(txt, x, y);
+    ov.restore();
+  }
+
+  function drawOverlay(cam) {
+    const w = window.innerWidth, h = window.innerHeight;
+    ov.clearRect(0, 0, w, h);
+
+    // If WebGL failed, render gorgeous procedural Canvas2D fallback!
+    if (!state.webglOk) drawCanvasFallback(w, h);
+
+    const center = project3D([0, 0, 0], cam);
+    if (!center) return;
+
+    // ── Ambient optical dust bokeh drifting gently in depth ──
+    ov.save();
+    for (let i = 0; i < 18; i++) {
+      const ang = i * 2.399 + state.t * (0.04 + (i % 3) * 0.015);
+      const rad = 1.35 + (i % 5) * 0.28;
+      const py = Math.sin(state.t * 0.25 + i * 1.3) * 0.85;
+      const pt = project3D([Math.cos(ang) * rad, py, Math.sin(ang) * rad], cam);
+      if (!pt) continue;
+      const alpha = 0.08 + 0.14 * (0.5 + 0.5 * Math.sin(state.t * 1.4 + i));
+      const hue = state.w[2] > 0.5 ? `255,190,110` : state.w[1] > 0.5 ? `255,210,165` : `195,228,255`;
+      ov.fillStyle = `rgba(${hue},${alpha.toFixed(3)})`;
+      ov.beginPath();
+      ov.arc(pt[0], pt[1], 1.1 + (i % 3) * 0.55, 0, Math.PI * 2);
+      ov.fill();
+    }
+    ov.restore();
+
+    // ── 03 IGNITION: 3 orbiting Helium-4 alpha nuclei + floating MeV callouts ──
+    if (state.phase === 2 || (state.w[2] > 0.15 && state.phase === 3)) {
+      const alpha = Math.min(1, state.w[2]) * (state.phase === 3 ? 0.45 : 1);
+      ov.save();
+      ov.globalAlpha = alpha;
+      const R = 1.24 * state.scale;
+      const speed = 1.1 + state.turb * 0.35;
+      const boost = Math.max(0, 1 - (state.t - state.fusionTime) * 1.1);
+      for (let i = 0; i < 3; i++) {
+        const a = state.t * speed + i * (Math.PI * 2 / 3);
+        const tilt = (i - 1) * 0.58;
+        ov.beginPath();
+        for (let k = 0; k <= 40; k++) {
+          const ka = (k / 40) * Math.PI * 2;
+          const ox = Math.cos(ka) * R;
+          const oz = Math.sin(ka) * R;
+          const oy = Math.sin(ka + i) * R * 0.32 * tilt;
+          const p2 = project3D([ox, oy, oz], cam);
+          if (!p2) continue;
+          if (k === 0) ov.moveTo(p2[0], p2[1]); else ov.lineTo(p2[0], p2[1]);
+        }
+        ov.strokeStyle = 'rgba(255, 198, 128, 0.16)';
+        ov.lineWidth = 1;
+        ov.stroke();
+
+        const radNow = R * (1 - boost * 0.58);
+        const pos = [Math.cos(a) * radNow, Math.sin(a + i) * radNow * 0.32 * tilt, Math.sin(a) * radNow];
+        const pt = project3D(pos, cam);
+        if (pt) {
+          const g = ov.createRadialGradient(pt[0], pt[1], 1, pt[0], pt[1], 14);
+          g.addColorStop(0, 'rgba(255,244,210,0.95)');
+          g.addColorStop(0.4, 'rgba(255,156,64,0.48)');
+          g.addColorStop(1, 'rgba(255,120,40,0)');
+          ov.fillStyle = g;
+          ov.beginPath(); ov.arc(pt[0], pt[1], 14, 0, Math.PI * 2); ov.fill();
+          ov.font = '600 10.5px ui-monospace, Menlo, monospace';
+          ov.lineJoin = 'round';
+          ov.lineWidth = 3;
+          ov.strokeStyle = 'rgba(20, 8, 2, 0.82)';
+          ov.strokeText('⁴He', pt[0] + 10, pt[1] - 6);
+          ov.fillStyle = '#ffe9c6';
+          ov.fillText('⁴He', pt[0] + 10, pt[1] - 6);
+        }
+      }
+
+      if (state.phase === 2) {
+        for (let i = state.floatingTexts.length - 1; i >= 0; i--) {
+          const ft = state.floatingTexts[i];
+          ft.age += 0.016;
+          if (ft.age > 2.2) { state.floatingTexts.splice(i, 1); continue; }
+          ov.globalAlpha = Math.max(0, 1 - ft.age / 2.2);
+          ov.font = '600 12px ui-monospace, Menlo, monospace';
+          ov.textAlign = 'center';
+          ov.lineJoin = 'round';
+          ov.lineWidth = 3.5;
+          ov.strokeStyle = 'rgba(18, 8, 2, 0.88)';
+          ov.strokeText(ft.txt, ft.x, ft.y - ft.age * 46);
+          ov.fillStyle = '#ffe6b3';
+          ov.fillText(ft.txt, ft.x, ft.y - ft.age * 46);
+        }
+      }
+      ov.textAlign = 'left';
+      ov.restore();
+    }
+
+    // ── 04 ANATOMY: Camera-aligned laser slice handle + Snell's Law RGB Dispersion Diagram! ──
+    if (state.cutMixCur > 0.25) {
+      const a = Math.min(1, (state.cutMixCur - 0.25) / 0.75);
+      ov.save();
+      ov.globalAlpha = a;
+
+      // Exact screen radius from camera-right axis so handle always aligns with shader seam!
+      const edge3D = [cam.R[0] * 0.84 * state.scale, cam.R[1] * 0.84 * state.scale, cam.R[2] * 0.84 * state.scale];
+      const edgePt = project3D(edge3D, cam);
+      const Rpx = edgePt ? Math.hypot(edgePt[0] - center[0], edgePt[1] - center[1]) : 140;
+      const cutWorld = state.cutXCur * 0.86 * state.scale;
+      const cutBase = [cam.R[0] * cutWorld, cam.R[1] * cutWorld, cam.R[2] * cutWorld];
+      const topCut = project3D([cutBase[0], cutBase[1] + 1.02 * state.scale, cutBase[2]], cam);
+      const botCut = project3D([cutBase[0], cutBase[1] - 1.04 * state.scale, cutBase[2]], cam);
+      const midCut = project3D(cutBase, cam);
+
+      // Crisp vertical laser guide hairline & draggable reticle
+      if (topCut && botCut && midCut) {
+        ov.strokeStyle = 'rgba(130, 234, 255, 0.76)';
+        ov.lineWidth = 1.25;
+        ov.beginPath();
+        ov.moveTo(topCut[0], topCut[1] - 10);
+        ov.lineTo(botCut[0], botCut[1] + 10);
+        ov.stroke();
+
+        ov.fillStyle = 'rgba(6, 12, 20, 0.9)';
+        ov.strokeStyle = 'rgba(130, 234, 255, 0.95)';
+        ov.lineWidth = 1.25;
+        ov.beginPath(); ov.arc(midCut[0], midCut[1], 13, 0, Math.PI * 2); ov.fill(); ov.stroke();
+        ov.font = '10.5px ui-monospace, Menlo, monospace';
+        ov.fillStyle = '#a8f0ff';
+        ov.textAlign = 'center';
+        ov.fillText('↔', midCut[0], midCut[1] + 3.5);
+        ov.textAlign = 'left';
+        drawTag('SDF(p) = 0', topCut[0], topCut[1] - 18, '#a8f0ff', 'center');
+      }
+
+      // Live Snell's Law incoming white beam splitting into dispersed R/G/B rays!
+      const ox = center[0], oy = center[1];
+      const hitYOff = -0.44 * Rpx;
+      const hy = oy + hitYOff;
+      const hx = ox - Math.sqrt(Math.max(0.01, Rpx * Rpx - hitYOff * hitYOff));
+      const nx = (hx - ox) / Rpx, ny = (hy - oy) / Rpx;
+
+      const xStart = Math.max(24, hx - Rpx * 0.92);
+      ov.strokeStyle = 'rgba(255,250,240,0.92)';
+      ov.lineWidth = 1.6;
+      ov.setLineDash([]);
+      ov.beginPath(); ov.moveTo(xStart, hy); ov.lineTo(hx, hy); ov.stroke();
+
+      ov.strokeStyle = 'rgba(160,235,255,0.46)';
+      ov.lineWidth = 1;
+      ov.setLineDash([4, 4]);
+      ov.beginPath();
+      ov.moveTo(hx + nx * 36, hy + ny * 36);
+      ov.lineTo(hx - nx * 44, hy - ny * 44);
+      ov.stroke();
+      ov.setLineDash([]);
+
+      const channels = [
+        { n: Math.max(1.02, state.ior - state.disp * 1.4), c: 'rgba(255, 106, 98, 0.92)' },
+        { n: state.ior,                                   c: 'rgba(130, 255, 196, 0.92)' },
+        { n: state.ior + state.disp * 1.4,                c: 'rgba(104, 178, 255, 0.92)' }
+      ];
+      channels.forEach(ch => {
+        const dIn = refract2D(1, 0, nx, ny, 1 / ch.n);
+        if (!dIn) return;
+        const lx = hx - ox, ly = hy - oy;
+        const b = lx * dIn[0] + ly * dIn[1];
+        const tExit = -2 * b;
+        if (tExit <= 0) return;
+        const ex = hx + dIn[0] * tExit, ey = hy + dIn[1] * tExit;
+        ov.strokeStyle = ch.c;
+        ov.lineWidth = 1.5;
+        ov.beginPath(); ov.moveTo(hx, hy); ov.lineTo(ex, ey); ov.stroke();
+
+        const enx = -(ex - ox) / Rpx, eny = -(ey - oy) / Rpx;
+        const dOut = refract2D(dIn[0], dIn[1], enx, eny, ch.n);
+        if (dOut) {
+          ov.beginPath(); ov.moveTo(ex, ey); ov.lineTo(ex + dOut[0] * Rpx * 0.72, ey + dOut[1] * Rpx * 0.72); ov.stroke();
+        }
+      });
+
+      const thetaI = Math.acos(Math.min(1, Math.abs(nx))) * 180 / Math.PI;
+      const thetaR = Math.asin(Math.min(1, Math.sin(thetaI * Math.PI / 180) / state.ior)) * 180 / Math.PI;
+      drawTag('n₁ = 1.00', xStart + 6, hy - 12, '#f2ede3', 'left');
+      drawTag(`θᵢ = ${thetaI.toFixed(1)}° → θᵣ = ${thetaR.toFixed(1)}°`, hx - 12, hy - 34, '#a8f0ff', 'center');
+      drawTag(`n₂ = ${state.ior.toFixed(2)}`, hx + 28, hy + 28, '#a8f0ff', 'left');
+
+      ov.restore();
+    }
+  }
+
+  function drawCanvasFallback(w, h) {
+    const cx = w * 0.5, cy = h * 0.48, r = Math.min(w, h) * 0.25 * state.scale;
+    const g = ov.createRadialGradient(cx - r * 0.28, cy - r * 0.28, r * 0.08, cx, cy, r * 1.15);
+    if (state.w[2] > 0.5) {
+      g.addColorStop(0, '#fff4d4'); g.addColorStop(0.55, '#f57824'); g.addColorStop(1, 'rgba(120,20,0,0)');
+    } else if (state.w[1] > 0.5) {
+      const c = rgbHex(state.specMix > 0.3 ? state.specRGB : [1, 0.72, 0.34]);
+      g.addColorStop(0, '#fff'); g.addColorStop(0.35, c); g.addColorStop(1, 'rgba(0,0,0,0)');
+    } else {
+      g.addColorStop(0, 'rgba(230,248,255,0.92)'); g.addColorStop(0.6, 'rgba(72,140,190,0.48)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    }
+    ov.fillStyle = g;
+    ov.beginPath(); ov.arc(cx, cy, r * 1.15, 0, Math.PI * 2); ov.fill();
+  }
+
+  function drawScope() {
+    if (!drawer.classList.contains('open')) return;
+    const w = scopeCanvas.clientWidth || 260, h = scopeCanvas.clientHeight || 54;
+    scopeCtx.clearRect(0, 0, w, h);
+    scopeCtx.strokeStyle = state.w[2] > 0.5 ? '#ffaa54' : state.cutMixCur > 0.4 ? '#7ee3ff' : '#e6f2ff';
+    scopeCtx.lineWidth = 1.5;
+    scopeCtx.beginPath();
+    if (analyser && state.audioOn && analyserData) {
+      for (let i = 0; i < analyserData.length; i++) {
+        const x = (i / (analyserData.length - 1)) * w;
+        const y = h * 0.5 + ((analyserData[i] - 128) / 128) * h * 0.42;
+        if (i === 0) scopeCtx.moveTo(x, y); else scopeCtx.lineTo(x, y);
+      }
+    } else {
+      for (let i = 0; i < 64; i++) {
+        const x = (i / 63) * w;
+        const f = state.w[2] > 0.5 ? 0.35 : 0.16;
+        const y = h * 0.5 + Math.sin(i * f + state.t * 2.5) * 4 * (0.4 + 0.6 * Math.sin(i / 63 * Math.PI));
+        if (i === 0) scopeCtx.moveTo(x, y); else scopeCtx.lineTo(x, y);
+      }
+    }
+    scopeCtx.stroke();
+  }
+
+  /* ───────────────────────────────────────────────────────────────────────────
+   * 8. PHASE CONTROLS, SPECTRAL HARP, FUSION, & 28s AUTO-TOUR
+   * ─────────────────────────────────────────────────────────────────────────── */
+  function setPhase(idx, fromTour = false) {
+    state.phase = idx;
+    if (idx < 3) state.basePhase = idx;
+    state.cutMix = (idx === 3) ? 1.0 : 0.0;
+    if (idx !== 2) state.floatingTexts = [];
+    phaseBtns.forEach((b, i) => b.classList.toggle('active', i === idx));
+
+    phaseMeta.textContent = PHASES[idx].meta;
+    phasePoem.textContent = PHASES[idx].poem;
+    if (!state.interacted) whisper.textContent = PHASES[idx].hint;
+
+    subSpectrum.classList.toggle('is-hidden', idx !== 1);
+    subIgnition.classList.toggle('is-hidden', idx !== 2);
+    subAnatomy.classList.toggle('is-hidden', idx !== 3);
+    updateBaseCycleLabel();
+
+    if (idx !== 1) {
+      specLocked = -1;
+      selectSpectralLine(-1, false);
+    }
+    if (!fromTour && state.tour) stopTour();
+    if (ac && state.audioOn) playBell(idx === 2 ? 196 : idx === 3 ? 659.25 : 440 + idx * 110, 0.08, 1.0);
+  }
+
+  function updateBaseCycleLabel() {
+    baseCycleBtn.textContent = ['He-II', 'He-I', '10⁸ K'][state.basePhase];
+  }
+
+  function selectSpectralLine(idx, chime = true) {
+    state.specIdx = idx;
+    specBtns.forEach((b, i) => b.classList.toggle('active', i === idx));
+    if (idx < 0) {
+      state.specMixTarget = 0;
+      specReadout.textContent = 'He-I ALL';
+      specReadout.style.color = 'rgba(242,237,227,0.82)';
+    } else {
+      const line = HE_LINES[idx];
+      state.specMixTarget = 1;
+      state.specRGB = line.rgb;
+      specReadout.textContent = `${line.nm.toFixed(1)} nm`;
+      const lit = line.rgb.map(c => Math.round((c * 0.58 + 0.42) * 255));
+      specReadout.style.color = `rgb(${lit[0]},${lit[1]},${lit[2]})`;
+      if (chime) playBell(line.hz, 0.14, 1.7);
+    }
+  }
+
+  function playSpectralChord() {
+    markInteracted();
+    if (!state.audioOn) toggleAudio(true);
+    HE_LINES.forEach((l, i) => {
+      setTimeout(() => {
+        if (state.phase === 1) selectSpectralLine(i, true);
+        else playBell(l.hz, 0.12, 1.6);
+      }, i * 150);
+    });
+    setTimeout(() => { if (state.phase === 1) selectSpectralLine(4, false); }, HE_LINES.length * 150 + 260);
+  }
+
+  function triggerFusion() {
+    markInteracted();
+    state.fusionTime = state.t;
+    state.shake = 1.0;
+    state.carbonCount += 1;
+    cCount.textContent = String(state.carbonCount);
+    mevCount.textContent = `${(state.carbonCount * 7.275).toFixed(2)} MeV`;
+    const cx = window.innerWidth * 0.5 + (Math.random() - 0.5) * 90;
+    const cy = window.innerHeight * 0.42 + (Math.random() - 0.5) * 60;
+    state.floatingTexts.push({ x: cx, y: cy, age: 0, txt: '¹²C  +7.275 MeV' });
+    playFusionBoom();
+  }
+
+  function triggerRipple(clientX, clientY) {
+    state.pulseTime = state.t;
+    const nx = (clientX / Math.max(window.innerWidth, 1)) * 2 - 1;
+    const ny = -(clientY / Math.max(window.innerHeight, 1)) * 2 + 1;
+    const len = Math.hypot(nx, ny, 0.85) || 1;
+    state.pulseOrigin = [nx * 0.8 / len, ny * 0.8 / len, 0.85 / len];
+    playRipplePing(0.6);
+  }
+
+  function markInteracted() {
+    if (!state.interacted) {
+      state.interacted = true;
+      whisper.classList.add('hidden');
+    }
+  }
+
+  function startTour() {
+    state.tour = true;
+    state.tourT = 0;
+    state.tourLastStage = -1;
+    state.tourNextFuse = 14.8;
+    tourBtn.classList.add('active');
+    tourLbl.textContent = 'Stop';
+    tourIcon.innerHTML = '<rect x="3.5" y="3.5" width="9" height="9" rx="1"/>';
+    markInteracted();
+  }
+  function stopTour() {
+    state.tour = false;
+    tourBtn.classList.remove('active');
+    tourLbl.textContent = 'Tour';
+    tourIcon.innerHTML = '<path d="M4 2.8v10.4L13 8z"/>';
+    tourFill.style.width = '0%';
+  }
+
+  function updateTour(dt) {
+    if (!state.tour) return;
+    const DUR = 28.0;
+    state.tourT += dt;
+    if (state.tourT >= DUR) { state.tourT -= DUR; state.tourNextFuse = 14.8; }
+    tourFill.style.width = `${(state.tourT / DUR) * 100}%`;
+
+    const t = state.tourT;
+    let st = 0;
+    if (t < 6.5) st = 0;
+    else if (t < 13.5) st = 1;
+    else if (t < 20.5) st = 2;
+    else st = 3;
+
+    if (st !== state.tourLastStage) {
+      state.tourLastStage = st;
+      if (st === 3) state.basePhase = 0;
+      setPhase(st, true);
+      if (st === 0) triggerRipple(window.innerWidth * 0.54, window.innerHeight * 0.44);
+    }
+
+    // Choreographed camera drift + sub-interactions
+    state.targetYaw = Math.sin(t * 0.45) * 0.65;
+    state.targetPitch = 0.14 + Math.cos(t * 0.31) * 0.18;
+
+    if (st === 1) {
+      const idx = Math.floor(((t - 6.5) / 7.0) * HE_LINES.length);
+      if (idx !== state.specIdx && idx >= 0 && idx < HE_LINES.length) selectSpectralLine(idx, state.audioOn);
+    } else if (st === 2 && t >= state.tourNextFuse) {
+      triggerFusion();
+      state.tourNextFuse += 2.2;
+    } else if (st === 3) {
+      state.cutX = Math.sin((t - 20.5) * 1.15) * 0.68;
+      cutSlider.value = state.cutX.toFixed(3);
+      cutReadout.textContent = `${Math.round((state.cutX + 1) * 50)}%`;
+    }
+  }
+
+  /* ───────────────────────────────────────────────────────────────────────────
+   * 9. EVENT WIRING (Mouse, Touch, Wheel, Keyboard, Lab Drawer, Embed Copy)
+   * ─────────────────────────────────────────────────────────────────────────── */
+  phaseBtns.forEach(b => b.addEventListener('click', () => {
+    markInteracted();
+    setPhase(Number(b.dataset.phase));
+  }));
+  tourBtn.addEventListener('click', () => state.tour ? stopTour() : startTour());
+  audioBtn.addEventListener('click', () => { markInteracted(); toggleAudio(); });
+  labBtn.addEventListener('click', () => {
+    const open = drawer.classList.toggle('open');
+    labBtn.classList.toggle('active', open);
+  });
+  chordBtn.addEventListener('click', playSpectralChord);
+  fuseBtn.addEventListener('click', triggerFusion);
+  baseCycleBtn.addEventListener('click', () => {
+    state.basePhase = (state.basePhase + 1) % 3;
+    updateBaseCycleLabel();
+  });
+  cutSlider.addEventListener('input', () => {
+    state.cutX = parseFloat(cutSlider.value);
+    cutReadout.textContent = `${Math.round((state.cutX + 1) * 50)}%`;
+  });
+
+  const bindSlider = (el, valEl, key, fmt) => {
+    el.addEventListener('input', () => {
+      state[key] = parseFloat(el.value);
+      valEl.textContent = fmt(state[key]);
+    });
+  };
+  bindSlider(iorSlider, iorVal, 'ior', v => v.toFixed(2));
+  bindSlider(dispSlider, dispVal, 'disp', v => v.toFixed(3));
+  bindSlider(turbSlider, turbVal, 'turb', v => `${v.toFixed(2)}×`);
+  bindSlider(scaleSlider, scaleVal, 'scale', v => `${v.toFixed(2)}×`);
+
+  document.getElementById('resetBtn').addEventListener('click', () => {
+    state.ior = 1.35; state.disp = 0.068; state.turb = 1.0; state.scale = 1.0;
+    iorSlider.value = '1.35'; iorVal.textContent = '1.35';
+    dispSlider.value = '0.068'; dispVal.textContent = '0.068';
+    turbSlider.value = '1.00'; turbVal.textContent = '1.00×';
+    scaleSlider.value = '1.00'; scaleVal.textContent = '1.00×';
+    state.targetYaw = 0.32; state.targetPitch = 0.16;
+    state.cutX = 0.02; cutSlider.value = '0.02'; cutReadout.textContent = '51%';
+    showToast('Reset optical bench');
+  });
+
+  document.getElementById('copyEmbedBtn').addEventListener('click', async () => {
+    const html = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+    const snippet = `<iframe title="He · 4.0026 Interactive Optics" style="width:100%;aspect-ratio:16/9;min-height:420px;border:0;border-radius:14px;background:#06070a" sandbox="allow-scripts" srcdoc="${html.replace(/&/g,'&amp;').replace(/"/g,'&quot;')}"></iframe>`;
+    try {
+      await navigator.clipboard.writeText(snippet);
+      showToast('Copied self-contained iframe embed!');
+    } catch (_) {
+      showToast('Clipboard blocked — save helium.html directly');
+    }
+  });
+
+  // Canvas pointer gestures
+  ovCanvas.addEventListener('pointerdown', e => {
+    markInteracted();
+    if (state.tour) stopTour();
+    state.isDown = true;
+    state.lastX = state.downX = e.clientX;
+    state.lastY = state.downY = e.clientY;
+    state.downTime = performance.now();
+    ovCanvas.setPointerCapture(e.pointerId);
+
+    // Determine if grabbing the Anatomy laser slice blade!
+    if (state.phase === 3) {
+      const cam = getCamera();
+      const cw = state.cutXCur * 0.86 * state.scale;
+      const midCut = project3D([cam.R[0] * cw, cam.R[1] * cw, cam.R[2] * cw], cam);
+      if (midCut && Math.abs(e.clientX - midCut[0]) < 44) {
+        state.dragMode = 'slice';
+        ovCanvas.classList.add('slicing');
+        return;
+      }
+    }
+    state.dragMode = 'orbit';
+    ovCanvas.classList.add('dragging');
+  });
+
+  let lastCrackle = 0;
+  ovCanvas.addEventListener('pointermove', e => {
+    const w = window.innerWidth, h = window.innerHeight;
+    const nx = (e.clientX / Math.max(w, 1)) * 2 - 1;
+    const ny = -(e.clientY / Math.max(h, 1)) * 2 + 1;
+    const dx = e.clientX - state.lastX, dy = e.clientY - state.lastY;
+    const spd = Math.min(1.5, Math.hypot(dx, dy) / 28);
+    state.pointerVel = Math.max(state.pointerVel, spd);
+    state.pointerX = nx; state.pointerY = ny;
+
+    // 3D arc attractor point projected smoothly on sphere
+    const cam = getCamera();
+    const tx = nx * cam.R[0] + ny * cam.U[0] + 0.8 * cam.F[0] * -1;
+    const ty = nx * cam.R[1] + ny * cam.U[1] + 0.8 * cam.F[1] * -1;
+    const tz = nx * cam.R[2] + ny * cam.U[2] + 0.8 * cam.F[2] * -1;
+    const tl = Math.hypot(tx, ty, tz) || 1;
+    state.p3dTarget = [tx / tl, ty / tl, tz / tl];
+
+    if (state.phase === 1 && spd > 0.25 && performance.now() - lastCrackle > 140) {
+      lastCrackle = performance.now();
+      playArcCrackle();
+    }
+
+    if (state.isDown) {
+      if (state.dragMode === 'slice') {
+        state.cutX = Math.max(-0.98, Math.min(0.98, state.cutX + dx / Math.min(w, h) * 2.5));
+        cutSlider.value = state.cutX.toFixed(3);
+        cutReadout.textContent = `${Math.round((state.cutX + 1) * 50)}%`;
+      } else {
+        state.targetYaw -= dx * 0.0068;
+        state.targetPitch = Math.max(-0.62, Math.min(0.88, state.targetPitch + dy * 0.0056));
+      }
+    }
+    state.lastX = e.clientX; state.lastY = e.clientY;
+  });
+
+  ovCanvas.addEventListener('pointerup', e => {
+    const dt = performance.now() - state.downTime;
+    const dist = Math.hypot(e.clientX - state.downX, e.clientY - state.downY);
+    state.isDown = false;
+    ovCanvas.classList.remove('dragging', 'slicing');
+    if (dt < 260 && dist < 10) {
+      if (state.phase === 2) triggerFusion();
+      else triggerRipple(e.clientX, e.clientY);
+    }
+  });
+  ovCanvas.addEventListener('pointercancel', () => {
+    state.isDown = false;
+    ovCanvas.classList.remove('dragging', 'slicing');
+  });
+
+  // Wheel cycles smoothly through the 4 phases (debounced)
+  let wheelLock = 0;
+  window.addEventListener('wheel', e => {
+    if (drawer.contains(e.target)) return;
+    if (Math.abs(e.deltaY) < 18) return;
+    const now = performance.now();
+    if (now < wheelLock) return;
+    wheelLock = now + 520;
+    markInteracted();
+    const dir = e.deltaY > 0 ? 1 : -1;
+    setPhase((state.phase + dir + 4) % 4);
+  }, { passive: true });
+
+  // Keyboard shortcuts
+  window.addEventListener('keydown', e => {
+    if (e.target.tagName === 'INPUT') return;
+    if (e.key >= '1' && e.key <= '4') { markInteracted(); setPhase(Number(e.key) - 1); }
+    else if (e.code === 'Space') {
+      e.preventDefault(); markInteracted();
+      if (state.phase === 2) triggerFusion();
+      else if (state.phase === 1) playSpectralChord();
+      else triggerRipple(window.innerWidth * 0.5, window.innerHeight * 0.45);
+    } else if (e.key === 'm' || e.key === 'M') toggleAudio();
+    else if (e.key === 't' || e.key === 'T') state.tour ? stopTour() : startTour();
+  });
+
+  window.addEventListener('resize', resizeAll);
+
+  /* ───────────────────────────────────────────────────────────────────────────
+   * 10. MAIN RENDER LOOP (with dynamic resolution governor!)
+   * ─────────────────────────────────────────────────────────────────────────── */
+  initWebGL();
+  resizeAll();
+
+  let lastTs = performance.now(), fpsAcc = 0, fpsFrames = 0, slowStreak = 0;
+
+  function tick(ts) {
+    requestAnimationFrame(tick);
+    const dt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
+    lastTs = ts;
+    state.t += dt;
+
+    // Adaptive FPS readout + subtle dynamic res scaling for slow software WebGL
+    fpsAcc += dt; fpsFrames++;
+    if (fpsAcc >= 0.6) {
+      state.fps = Math.round(fpsFrames / fpsAcc);
+      fpsAcc = 0; fpsFrames = 0;
+      const modeLabel = state.webglOk ? 'RAYMARCH' : 'FALLBACK';
+      telRight.textContent = `${state.fps} FPS · ${modeLabel}`;
+      fpsStat.textContent = `${state.fps} fps`;
+      if (state.webglOk) {
+        if (state.fps < 22 && state.renderScale > 0.58) {
+          slowStreak++;
+          if (slowStreak >= 2) { state.renderScale = Math.max(0.55, state.renderScale - 0.14); resizeAll(); slowStreak = 0; }
+        } else if (state.fps > 52 && state.renderScale < 1.0) {
+          slowStreak = 0;
+          state.renderScale = Math.min(1.0, state.renderScale + 0.08);
+          resizeAll();
+        }
+      }
+    }
+
+    updateTour(dt);
+
+    // Subtle idle camera breath
+    if (!state.isDown && !state.tour) {
+      state.targetYaw += dt * 0.095;
+    }
+    const damp = 1 - Math.exp(-dt * 6.5);
+    state.yaw += (state.targetYaw - state.yaw) * damp;
+    state.pitch += (state.targetPitch - state.pitch) * damp;
+    state.cutMixCur += (state.cutMix - state.cutMixCur) * (1 - Math.exp(-dt * 12.0));
+    state.cutXCur += (state.cutX - state.cutXCur) * (1 - Math.exp(-dt * 9.0));
+    state.specMix += (state.specMixTarget - state.specMix) * (1 - Math.exp(-dt * 7.5));
+    state.pointerVel *= Math.exp(-dt * 4.5);
+    state.shake *= Math.exp(-dt * 5.2);
+
+    for (let i = 0; i < 3; i++) {
+      const target = (i === state.basePhase) ? 1.0 : 0.0;
+      state.w[i] += (target - state.w[i]) * (1 - Math.exp(-dt * 7.5));
+      state.p3d[i] += (state.p3dTarget[i] - state.p3d[i]) * (1 - Math.exp(-dt * 9.0));
+    }
+
+    ovCanvas.classList.toggle('ignite', state.phase === 2);
+
+    updateAudioMixer();
+
+    const cam = getCamera();
+    if (state.webglOk && gl) {
+      gl.useProgram(prog);
+      gl.uniform2f(locs.uRes, glCanvas.width, glCanvas.height);
+      gl.uniform1f(locs.uTime, state.t);
+      gl.uniform3f(locs.uCamPos, cam.pos[0], cam.pos[1], cam.pos[2]);
+      gl.uniformMatrix3fv(locs.uCamMat, false, cam.mat);
+      gl.uniform3f(locs.uW, state.w[0], state.w[1], state.w[2]);
+      gl.uniform1f(locs.uCutMix, state.cutMixCur);
+      gl.uniform1f(locs.uCutX, state.cutXCur);
+      gl.uniform3f(locs.uPointer3D, state.p3d[0], state.p3d[1], state.p3d[2]);
+      gl.uniform1f(locs.uPointerVel, state.pointerVel);
+      gl.uniform1f(locs.uPulseAge, state.t - state.pulseTime);
+      gl.uniform3f(locs.uPulseOrigin, state.pulseOrigin[0], state.pulseOrigin[1], state.pulseOrigin[2]);
+      gl.uniform1f(locs.uFusionAge, state.t - state.fusionTime);
+      gl.uniform1f(locs.uSpecMix, state.specMix);
+      gl.uniform3f(locs.uSpecRGB, state.specRGB[0], state.specRGB[1], state.specRGB[2]);
+      gl.uniform1f(locs.uIor, state.ior);
+      gl.uniform1f(locs.uDisp, state.disp);
+      gl.uniform1f(locs.uTurb, state.turb);
+      gl.uniform1f(locs.uScale, state.scale);
+      gl.uniform1f(locs.uAudio, state.audioEnergy);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+
+    drawOverlay(cam);
+    drawScope();
+  }
+
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>
