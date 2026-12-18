@@ -1,38 +1,40 @@
-# Kintsugi — Break It. Mend It With Gold.
+# BLADE — Slice. Parry. Unleash.
 
-**[Live Demo → `bigal1486.github.io/helium-optics`](https://bigal1486.github.io/helium-optics/)**
+**[Live Game → `bigal1486.github.io/helium-optics`](https://bigal1486.github.io/helium-optics/)**
 
-Four museum-grade vessels resting on a honed basalt plinth in a quiet Kyoto gallery: **Ming Porcelain**, **Kuro Raku**, **Imperial Jade**, and hand-blown **Venetian Murano** glass.
+A fast, tactile samurai slash-and-parry arcade game set in a moonlit Kyoto courtyard. Move your cursor or finger to draw a gleaming steel blade — even slicing drifting red maple leaves right on the title screen.
 
-Click to **shatter** them into spinning, thick-edged Voronoi ceramic shards with material-matched shatter acoustics. Then **sweep the shards up with a molten gold brush** or click **`✦ Mend with Gold`** to watch every fragment fly back together and fuse along **permanent, organic 24k gold seams** that catch the moving spotlight.
+## How to Play
 
-Break it again and again — every impact slices straight across your old golden scars, turning each vessel into a one-of-a-kind heirloom you can **download as a museum poster PNG**.
+- **Slice** crimson lanterns (`+100`), bamboo scrolls (`+120`), jade orbs (`+150`), and golden temple bells (`+250`) clean in half along your exact swipe angle
+- **Dodge** sparking iron powder bombs (`BOOM!` costs 1 Spirit petal)
+- **Parry** incoming 3D fire arrows as their danger ring shrinks for **`+400`**, metallic steel clang, hit-stop sparks, and **+32% Focus**
+- **Blood Moon Fever** — Hit an `×8` combo to bleed the moon crimson, trigger a live taiko pulse, slow time, and double every score
+- **Unleash `IAIJUTSU`** — When **Focus** hits **100%**, press **`Space`** (right-click, or tap the button) to freeze the courtyard in ink silhouette, draw a blazing razor cut across the whole screen, and split **everything** in unison after a beat of silence
 
 ## Controls
 
-- **Click / Tap vessel** — Shatter at the exact point of impact (with 55ms hit-stop flash & dust burst)
-- **Drag scattered shards** — Pull fragments home magnetically with the molten gold brush
-- **`✦ Mend with Gold` / `Space`** — Reassemble every shard and pour glowing 24k gold along every fracture
-- **Bottom bar** — Switch between **Porcelain · Kuro Raku · Jade · Murano**
-- **Top right** — **Sound** (ceramic, stoneware, jade chime, glass & gold bells) · **Save** (poster PNG) · **Fresh** (pristine piece)
+- **Mouse whip / drag / touch** — Slash & parry
+- **`Space` / Right-Click** — Unleash `IAIJUTSU` Flash Cut (when Focus is full)
+- **`M`** — Toggle synthesized blade, taiko, bell & metallic parry audio
 
-## How It Was Made
+## Built With
 
 Built with **Gemini Helium** in **Antigravity**:
-- **Studio Photography:** 5 custom medium-format-style assets (`assets/*.webp`, ~310 KB total) generated and alpha-isolated with clean edge feathering (including hollow Murano glass handle loops)
-- **Fracture & Gold Engine:** Pure vanilla **HTML / CSS / Canvas2D** running exact half-plane Voronoi polygon clipping, extruded bisque edges, rigid-body bounce physics, deterministic organic crack paths, and silhouette-masked specular 24k gold glints
-- **Acoustics:** Procedural **Web Audio API** synthesis generating distinct porcelain, volcanic clay, jade, and glass shatter physics plus Japanese pentatonic gold-bell chimes through a 3-second stone gallery reverb
+- Custom moonlit Kyoto courtyard artwork (`assets/dojo.webp`, 133 KB)
+- Vanilla **HTML / CSS / Canvas** with continuous segment-to-circle swipe detection, directional bisection physics, hit-stop, and dynamic slash ribbons
+- Procedural **Web Audio API** synthesis generating velocity-reactive blade whooshes, Japanese Hirajoshi slice bells, metallic sword parries, taiko drums, and bomb explosions
 
 ## Embed in Any Post
 
 ```html
 <iframe
   src="https://bigal1486.github.io/helium-optics/"
-  title="Kintsugi — Break It. Mend It With Gold."
-  style="width:100%;aspect-ratio:16/9;min-height:420px;border:0;border-radius:14px;background:#0c0b0a;"
+  title="BLADE — Slice. Parry. Unleash."
+  style="width:100%;aspect-ratio:16/9;min-height:420px;border:0;border-radius:14px;background:#080c16;"
   loading="lazy"
   allowfullscreen
 ></iframe>
 ```
 
-*(Earlier builds preserved in git history: `9164717` He · 4.0026 optics, `98f1504` Horizon ocean/eclipse.)*
+*(Earlier builds preserved in git history: `9164717` He · 4.0026, `98f1504` Horizon, `74ac91f` Kintsugi.)*
