@@ -3,62 +3,61 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-<title>Horizon — Drag the Sun</title>
-<meta name="description" content="Drag the sun across a living ocean. Watch aurora ripple, storms crack with real thunder, meteors fall, and a total solar eclipse darken the sky. Built with Gemini Helium in a single HTML file." />
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23070b18'/%3E%3Cdefs%3E%3ClinearGradient id='s' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%231b2c5c'/%3E%3Cstop offset='.56' stop-color='%23ff9e4a'/%3E%3Cstop offset='.58' stop-color='%230b1c36'/%3E%3Cstop offset='1' stop-color='%23040812'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='6' y='6' width='52' height='52' rx='10' fill='url(%23s)'/%3E%3Ccircle cx='32' cy='34' r='10' fill='%23fff3c8'/%3E%3C/svg%3E" />
+<title>Kintsugi — Break It. Mend It With Gold.</title>
+<meta name="description" content="Shatter museum-grade porcelain, Kuro Raku clay, emerald jade, and Venetian glass with real Voronoi fracture physics, then restore every shard with molten 24k gold. Built with Gemini Helium." />
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23100f0d'/%3E%3Cpath d='M32 10c-9 0-16 9-16 20 0 12 7 24 16 24s16-12 16-24c0-11-7-20-16-20z' fill='%231e2b45' stroke='%23e8c05b' stroke-width='2'/%3E%3Cpath d='M21 26l12 9 11-6M33 35l-4 15' fill='none' stroke='%23ffd978' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
 <style>
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
   html, body {
     width: 100%; height: 100%; overflow: hidden;
-    background: #04070f; color: #f7f3eb;
+    background: #0c0b0a; color: #f4efe4;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", "Helvetica Neue", Arial, sans-serif;
     -webkit-font-smoothing: antialiased;
     user-select: none; -webkit-user-select: none;
   }
-  #stage { position: fixed; inset: 0; overflow: hidden; background: #04070f; }
-  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
-  #gl { z-index: 1; }
-  #fx { z-index: 2; cursor: pointer; }
-  #fx.grab-sun { cursor: grab; }
-  #fx.grabbing { cursor: grabbing; }
+  canvas {
+    position: fixed; inset: 0; width: 100%; height: 100%; display: block;
+    touch-action: none; cursor: crosshair;
+  }
+  canvas.brush { cursor: none; }
 
   .hud {
     position: fixed; inset: 0; z-index: 5; pointer-events: none;
     display: flex; flex-direction: column; justify-content: space-between;
-    padding: clamp(14px, 2.8vw, 28px);
+    padding: clamp(14px, 2.8vw, 30px);
   }
   .top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-  .title-wrap {
-    display: flex; flex-direction: column; gap: 3px;
-    text-shadow: 0 2px 18px rgba(0,0,0,0.68), 0 0 4px rgba(0,0,0,0.55);
+  .placard {
+    display: flex; flex-direction: column; gap: 4px;
+    text-shadow: 0 2px 18px rgba(0,0,0,0.85), 0 0 4px rgba(0,0,0,0.75);
   }
   .title {
     font-family: "Iowan Old Style", "Palatino Linotype", Georgia, serif;
-    font-size: clamp(24px, 3.6vw, 34px); font-weight: 400; letter-spacing: 0.01em;
-    line-height: 1; color: #fbf7ef;
+    font-size: clamp(26px, 4vw, 38px); font-weight: 400; letter-spacing: 0.02em;
+    line-height: 1; color: #faf4e8;
   }
-  .subtitle {
-    font-size: 12px; letter-spacing: 0.03em; color: rgba(251,247,239,0.78);
-    transition: opacity 0.6s ease;
+  .sub {
+    font-size: 12.5px; letter-spacing: 0.03em; color: rgba(244,239,228,0.72);
+    font-variant-numeric: tabular-nums;
   }
   .actions { pointer-events: auto; display: flex; align-items: center; gap: 6px; }
   .pill-btn {
     height: 34px; padding: 0 12px; border-radius: 999px;
-    border: 1px solid rgba(255,255,255,0.2);
-    background: rgba(8,12,22,0.44);
+    border: 1px solid rgba(244,232,202,0.2);
+    background: rgba(14,13,11,0.56);
     backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
-    color: rgba(252,248,242,0.92);
+    color: rgba(250,244,232,0.9);
     font-size: 12px; font-weight: 500; letter-spacing: 0.02em;
     display: inline-flex; align-items: center; gap: 6px;
     cursor: pointer;
-    transition: background 0.2s, border-color 0.2s, transform 0.14s, color 0.2s;
+    transition: background 0.2s, border-color 0.2s, color 0.2s, transform 0.14s;
   }
-  .pill-btn:hover { background: rgba(16,22,38,0.68); border-color: rgba(255,255,255,0.44); color: #fff; }
+  .pill-btn:hover { background: rgba(28,25,20,0.78); border-color: rgba(244,212,138,0.48); color: #fff; }
   .pill-btn:active { transform: scale(0.95); }
   .pill-btn.active {
-    background: rgba(255,222,168,0.2);
-    border-color: rgba(255,222,168,0.68);
-    color: #ffe8c2;
+    border-color: rgba(242,199,98,0.72);
+    background: rgba(242,199,98,0.18);
+    color: #ffe39a;
   }
   .pill-btn svg { width: 13px; height: 13px; flex-shrink: 0; }
   .eq { display: inline-flex; align-items: flex-end; gap: 2px; height: 11px; width: 11px; }
@@ -68,1309 +67,1139 @@
   .pill-btn.active .eq i:nth-child(3) { animation: eq 0.84s ease-in-out 0.36s infinite; }
   @keyframes eq { 0%, 100% { height: 3px; } 50% { height: 11px; } }
 
-  /* Gentle whisper prompt that fades on first interaction */
-  .whisper {
-    position: fixed; left: 50%; bottom: clamp(82px, 12vh, 102px);
-    transform: translateX(-50%);
-    z-index: 4; pointer-events: none;
-    padding: 7px 14px; border-radius: 999px;
-    background: rgba(6,10,20,0.42);
-    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
-    border: 1px solid rgba(255,255,255,0.14);
-    font-size: 12px; letter-spacing: 0.03em; color: rgba(255,250,240,0.88);
-    white-space: nowrap;
-    transition: opacity 0.8s ease, transform 0.8s ease;
-  }
-  .whisper.hidden { opacity: 0; transform: translateX(-50%) translateY(8px); }
-
-  /* Bottom mood switcher */
-  .bottom {
-    display: flex; align-items: center; justify-content: center;
+  /* Floating primary action above dock when shattered */
+  .bottom-stack {
+    display: flex; flex-direction: column; align-items: center; gap: 10px;
     position: relative; width: 100%;
   }
-  .moods {
+  .mend-row {
+    pointer-events: auto;
+    display: flex; align-items: center; gap: 8px;
+    transition: opacity 0.35s ease, transform 0.35s ease;
+  }
+  .mend-row.hidden { opacity: 0; transform: translateY(10px) scale(0.96); pointer-events: none; }
+  .mend-btn {
+    border: 1px solid rgba(255,224,140,0.75);
+    border-radius: 999px;
+    padding: 9px 20px;
+    background: linear-gradient(135deg, #f5d477 0%, #c9922b 100%);
+    color: #161005;
+    font-size: 13px; font-weight: 700; letter-spacing: 0.03em;
+    box-shadow: 0 6px 28px rgba(226,174,64,0.42), inset 0 1px 0 rgba(255,250,225,0.65);
+    cursor: pointer;
+    display: inline-flex; align-items: center; gap: 7px;
+    transition: transform 0.14s, box-shadow 0.2s, filter 0.2s;
+  }
+  .mend-btn:hover { transform: translateY(-1px); box-shadow: 0 8px 34px rgba(240,188,72,0.62); filter: brightness(1.06); }
+  .mend-btn:active { transform: scale(0.95); }
+
+  .dock-row { display: flex; align-items: center; justify-content: center; width: 100%; position: relative; }
+  .vessels {
     pointer-events: auto;
     display: inline-flex; align-items: center; gap: 2px;
     padding: 4px; border-radius: 999px;
-    background: rgba(7,11,20,0.48);
-    border: 1px solid rgba(255,255,255,0.18);
+    background: rgba(13,12,10,0.64);
+    border: 1px solid rgba(244,232,202,0.18);
     backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
-    box-shadow: 0 12px 36px rgba(0,0,0,0.4);
+    box-shadow: 0 14px 40px rgba(0,0,0,0.58);
     max-width: 100%; overflow-x: auto; scrollbar-width: none;
   }
-  .moods::-webkit-scrollbar { display: none; }
-  .mood-btn {
+  .vessels::-webkit-scrollbar { display: none; }
+  .v-btn {
     border: none; background: transparent;
-    color: rgba(252,248,242,0.72);
-    font-size: 12.5px; font-weight: 500; letter-spacing: 0.015em;
+    color: rgba(244,239,228,0.68);
+    font-size: 12.5px; font-weight: 500; letter-spacing: 0.02em;
     padding: 7px 14px; border-radius: 999px;
     cursor: pointer; white-space: nowrap;
     transition: color 0.2s, background 0.22s;
   }
-  .mood-btn:hover { color: #fff; }
-  .mood-btn.active {
-    background: rgba(252,248,242,0.95);
-    color: #0b101c;
-    font-weight: 600;
+  .v-btn:hover { color: #fff; }
+  .v-btn.active {
+    background: #f5efe3; color: #110f0c; font-weight: 600;
   }
 
+  .stat-left {
+    position: absolute; left: 0; bottom: 9px;
+    font-size: 11.5px; letter-spacing: 0.05em; text-transform: uppercase;
+    color: rgba(244,232,202,0.54); font-variant-numeric: tabular-nums;
+    text-shadow: 0 1px 10px rgba(0,0,0,0.85);
+    pointer-events: none;
+  }
   .credit {
     position: absolute; right: 0; bottom: 9px;
     font-size: 11px; letter-spacing: 0.03em;
-    color: rgba(255,250,242,0.44);
-    text-shadow: 0 1px 10px rgba(0,0,0,0.75);
-    pointer-events: none;
-  }
-  .clock {
-    position: absolute; left: 0; bottom: 9px;
-    font-size: 11.5px; letter-spacing: 0.04em;
-    color: rgba(255,250,242,0.52);
-    text-shadow: 0 1px 10px rgba(0,0,0,0.75);
-    font-variant-numeric: tabular-nums;
+    color: rgba(244,232,202,0.44);
+    text-shadow: 0 1px 10px rgba(0,0,0,0.85);
     pointer-events: none;
   }
 
-  .tour-bar {
-    position: fixed; top: 0; left: 0; right: 0; height: 2px; z-index: 9; pointer-events: none;
+  .whisper {
+    position: fixed; left: 50%; top: clamp(78px, 12vh, 112px);
+    transform: translateX(-50%);
+    z-index: 4; pointer-events: none;
+    padding: 7px 16px; border-radius: 999px;
+    background: rgba(12,11,9,0.54);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    border: 1px solid rgba(244,224,174,0.22);
+    font-size: 12.5px; letter-spacing: 0.04em; color: rgba(252,245,228,0.92);
+    white-space: nowrap;
+    animation: breathe 2.8s ease-in-out infinite;
+    transition: opacity 0.6s ease, transform 0.6s ease;
   }
-  .tour-fill {
-    height: 100%; width: 0%;
-    background: linear-gradient(90deg, #ffcf8b, #7ec8ff, #3af5a8, #b07cff, #fff3c8);
-    transition: width 0.12s linear;
-  }
+  .whisper.hidden { opacity: 0; transform: translateX(-50%) translateY(-8px); animation: none; }
+  @keyframes breathe { 0%,100% { opacity: 0.72; } 50% { opacity: 1; } }
 
   .toast {
     position: fixed; left: 50%; top: 22px; transform: translateX(-50%) translateY(-14px);
     padding: 8px 16px; border-radius: 999px;
-    background: rgba(252,248,242,0.95); color: #0a0f1b;
-    font-size: 12px; font-weight: 600;
+    background: #f5d477; color: #161005;
+    font-size: 12px; font-weight: 700;
     z-index: 20; opacity: 0; pointer-events: none;
     transition: opacity 0.25s ease, transform 0.25s ease;
   }
   .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
   @media (max-width: 720px) {
-    .credit, .clock { display: none; }
+    .stat-left, .credit { display: none; }
     .btn-txt { display: none; }
     .pill-btn { padding: 0 10px; }
-    .mood-btn { padding: 7px 11px; font-size: 12px; }
+    .v-btn { padding: 7px 11px; font-size: 12px; }
   }
 </style>
 </head>
 <body>
-<div id="stage">
-  <canvas id="gl"></canvas>
-  <canvas id="fx"></canvas>
-</div>
-<div class="tour-bar"><div class="tour-fill" id="tourFill"></div></div>
+<canvas id="c"></canvas>
 
 <div class="hud">
   <div class="top">
-    <div class="title-wrap">
-      <div class="title">Horizon</div>
-      <div class="subtitle" id="subText">Golden hour · Pacific calm</div>
+    <div class="placard">
+      <div class="title">Kintsugi</div>
+      <div class="sub" id="subTxt">Ming Porcelain · Priceless · Untouched</div>
     </div>
     <div class="actions">
-      <button class="pill-btn" id="tourBtn" title="Watch the full 30-second journey">
-        <svg viewBox="0 0 16 16" fill="currentColor" id="tourIcon"><path d="M4 2.8v10.4L13 8z"/></svg>
-        <span class="btn-txt" id="tourLbl">Play</span>
-      </button>
-      <button class="pill-btn" id="soundBtn" title="Turn on live ocean, rain, aurora & thunder audio">
+      <button class="pill-btn" id="soundBtn" title="Toggle ceramic, glass, stone & gold chime audio">
         <span class="eq" aria-hidden="true"><i></i><i></i><i></i></span>
         <span class="btn-txt" id="soundLbl">Sound</span>
       </button>
-      <button class="pill-btn" id="shareBtn" title="Copy embed code for a post or website">
+      <button class="pill-btn" id="saveBtn" title="Save your repaired piece as a museum poster PNG">
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M6 10l4-4M7.2 5.2L8.6 3.8a2.5 2.5 0 0 1 3.6 3.6l-1.4 1.4M8.8 10.8l-1.4 1.4a2.5 2.5 0 0 1-3.6-3.6l1.4-1.4"/>
+          <path d="M8 2.5v8M5 7.5l3 3 3-3M2.5 12.5h11"/>
         </svg>
-        <span class="btn-txt">Embed</span>
+        <span class="btn-txt">Save</span>
+      </button>
+      <button class="pill-btn" id="freshBtn" title="Swap in a pristine unbroken vessel">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M13 7a5 5 0 1 0-1.2 4.2M13 3.5V7h-3.5"/>
+        </svg>
+        <span class="btn-txt">Fresh</span>
       </button>
     </div>
   </div>
 
-  <div class="bottom">
-    <div class="clock" id="clockTxt">6:42 PM</div>
-    <nav class="moods" aria-label="Choose a sky">
-      <button class="mood-btn" data-mood="dawn">Dawn</button>
-      <button class="mood-btn" data-mood="noon">Day</button>
-      <button class="mood-btn active" data-mood="sunset">Sunset</button>
-      <button class="mood-btn" data-mood="aurora">Aurora</button>
-      <button class="mood-btn" data-mood="storm">Storm</button>
-      <button class="mood-btn" data-mood="eclipse">Eclipse</button>
-    </nav>
-    <div class="credit">Made with Gemini Helium</div>
+  <div class="bottom-stack">
+    <div class="mend-row hidden" id="mendRow">
+      <button class="mend-btn" id="mendBtn">✦ Mend with Gold</button>
+    </div>
+    <div class="dock-row">
+      <div class="stat-left" id="statLeft">Scars 0 · Seams 0</div>
+      <nav class="vessels" aria-label="Choose a museum piece">
+        <button class="v-btn active" data-v="porcelain">Porcelain</button>
+        <button class="v-btn" data-v="raku">Kuro Raku</button>
+        <button class="v-btn" data-v="jade">Jade</button>
+        <button class="v-btn" data-v="murano">Murano</button>
+      </nav>
+      <div class="credit">Made with Gemini Helium</div>
+    </div>
   </div>
 </div>
 
-<div class="whisper" id="whisper">Drag the sun · Touch the water · Swipe the sky</div>
-<div class="toast" id="toast">Copied embed snippet!</div>
+<div class="whisper" id="whisper">Click the vase to break it</div>
+<div class="toast" id="toast">Saved your Kintsugi piece!</div>
 
 <script>
 (() => {
   'use strict';
 
   /* ───────────────────────────────────────────────────────────────────────────
-   * 1. STATE & PRESETS (Zero jargon — pure emotion!)
+   * 1. MUSEUM PIECE CATALOG (Material acoustics, bisque cross-section, height ratio)
    * ─────────────────────────────────────────────────────────────────────────── */
-  const MOODS = {
-    dawn:    { sunX: -0.22, sunY:  0.10, aurora: 0.0, storm: 0.0, eclipse: 0.0, sub: 'First light · Quiet tide',       time: '6:14 AM' },
-    noon:    { sunX:  0.08, sunY:  0.52, aurora: 0.0, storm: 0.0, eclipse: 0.0, sub: 'Open sky · Clear water',         time: '12:28 PM' },
-    sunset:  { sunX:  0.02, sunY:  0.115,aurora: 0.0, storm: 0.0, eclipse: 0.0, sub: 'Golden hour · Calm sea',         time: '6:42 PM' },
-    aurora:  { sunX: -0.18, sunY: -0.26, aurora: 1.0, storm: 0.0, eclipse: 0.0, sub: 'Northern lights · Glowing tide', time: '11:36 PM' },
-    storm:   { sunX:  0.12, sunY:  0.16, aurora: 0.0, storm: 1.0, eclipse: 0.0, sub: 'Summer squall · Distant thunder',time: '7:05 PM' },
-    eclipse: { sunX:  0.00, sunY:  0.30, aurora: 0.0, storm: 0.0, eclipse: 1.0, sub: 'Totality · Diamond ring',        time: '2:18 PM' }
-  };
-
-  const state = {
-    mood: 'sunset',
-    sunX: 0.02, sunY: 0.115,
-    tSunX: 0.02, tSunY: 0.115,
-    aurora: 0.0, tAurora: 0.0,
-    storm: 0.0, tStorm: 0.0,
-    eclipse: 0.0, tEclipse: 0.0,
-    eclipsePhase: 0.0, // moon offset sweeping across sun
-    flash: 0.0, flashX: 0.0,
-
-    // 6 active ocean ripples (screen/world x, z, age, strength)
-    ripples: Array.from({ length: 6 }, () => ({ x: 0, z: 0, age: 99, amp: 0 })),
-    nextRipple: 0,
-
-    // Canvas2D storytelling elements
-    bolts: [],
-    meteors: [],
-    birds: Array.from({ length: 9 }, (_, i) => ({
-      x: Math.random() * 1.4 - 0.2,
-      y: 0.18 + Math.random() * 0.22,
-      speed: 0.022 + Math.random() * 0.025,
-      scale: 0.65 + Math.random() * 0.75,
-      phase: Math.random() * 6.28,
-      drift: Math.random() * 6.28
-    })),
-    drops: Array.from({ length: 220 }, () => ({
-      x: Math.random(), y: Math.random(),
-      len: 16 + Math.random() * 24,
-      spd: 1.25 + Math.random() * 0.75
-    })),
-
-    // Pointer interaction
-    draggingSun: false,
-    swipingSky: false,
-    touchingWater: false,
-    hoverSun: false,
-    lastWaterStamp: 0,
-    downX: 0, downY: 0, lastX: 0, lastY: 0,
-    downTime: 0,
-    interacted: false,
-
-    // Cinematic 30s tour
-    tour: false, tourT: 0, tourStage: -1,
-    nextStormBolt: 1.8,
-    nextMeteor: 2.4,
-
-    // Audio
-    audioOn: false,
-    t: 0,
-    renderScale: 1.0,
-    webglOk: false
+  const VESSELS = {
+    porcelain: {
+      name: 'Ming Porcelain', era: 'c. 1426', src: './assets/porcelain.webp',
+      heightFrac: 0.56, edgeCol: '#b7ab98', dustCol: '#efe8da',
+      pitchBase: 1.15, pitchSpread: 0.6, decay: 0.55, noiseGain: 0.42
+    },
+    raku: {
+      name: 'Kuro Raku', era: 'Momoyama Style', src: './assets/raku.webp',
+      heightFrac: 0.41, edgeCol: '#3e3731', dustCol: '#8d8072',
+      pitchBase: 0.52, pitchSpread: 0.3, decay: 0.28, noiseGain: 0.52
+    },
+    jade: {
+      name: 'Imperial Jade', era: 'Qing Dynasty', src: './assets/jade.webp',
+      heightFrac: 0.56, edgeCol: '#4f7c58', dustCol: '#9ec4a3',
+      pitchBase: 0.85, pitchSpread: 0.4, decay: 0.72, noiseGain: 0.28
+    },
+    murano: {
+      name: 'Venetian Murano', era: 'Hand-blown Glass', src: './assets/murano.webp',
+      heightFrac: 0.57, edgeCol: '#d47c3c', dustCol: '#ffd08f',
+      pitchBase: 1.55, pitchSpread: 0.9, decay: 0.82, noiseGain: 0.55
+    }
   };
 
   /* ───────────────────────────────────────────────────────────────────────────
-   * 2. DOM
+   * 2. PROCEDURAL CERAMIC, GLASS, STONE & GOLD CHIME AUDIO ENGINE
    * ─────────────────────────────────────────────────────────────────────────── */
-  const glCanvas = document.getElementById('gl');
-  const fxCanvas = document.getElementById('fx');
-  const fx = fxCanvas.getContext('2d');
-  const subText = document.getElementById('subText');
-  const clockTxt = document.getElementById('clockTxt');
-  const whisper = document.getElementById('whisper');
-  const tourBtn = document.getElementById('tourBtn');
-  const tourLbl = document.getElementById('tourLbl');
-  const tourIcon = document.getElementById('tourIcon');
-  const tourFill = document.getElementById('tourFill');
-  const soundBtn = document.getElementById('soundBtn');
-  const soundLbl = document.getElementById('soundLbl');
-  const shareBtn = document.getElementById('shareBtn');
-  const toast = document.getElementById('toast');
-  const moodBtns = Array.from(document.querySelectorAll('.mood-btn'));
-
-  function showToast(msg) {
-    toast.textContent = msg;
-    toast.classList.add('show');
-    clearTimeout(showToast._t);
-    showToast._t = setTimeout(() => toast.classList.remove('show'), 2200);
-  }
-
-  function markInteracted() {
-    if (!state.interacted) {
-      state.interacted = true;
-      whisper.classList.add('hidden');
-    }
-  }
-
-  /* ───────────────────────────────────────────────────────────────────────────
-   * 3. PROCEDURAL STEREO WEB AUDIO (Ocean Surf, Rain, Thunder, Aurora, Eclipse)
-   * ─────────────────────────────────────────────────────────────────────────── */
-  let ac = null, master = null, reverb = null;
-  let surfGain = null, surfFilter = null, rainGain = null, auroraGain = null, eclipseGain = null;
-  let noiseBuf = null, brownBuf = null;
-
-  function makeNoise(ctx, brown) {
-    const len = ctx.sampleRate * 4;
-    const b = ctx.createBuffer(2, len, ctx.sampleRate);
-    for (let ch = 0; ch < 2; ch++) {
-      const d = b.getChannelData(ch);
-      let last = 0;
-      for (let i = 0; i < len; i++) {
-        const w = Math.random() * 2 - 1;
-        if (brown) {
-          last = (last + 0.022 * w) / 1.022;
-          d[i] = last * 3.2;
-        } else {
-          last = last * 0.45 + w * 0.55;
-          d[i] = last * 0.9;
-        }
-      }
-    }
-    return b;
-  }
-
-  function makeImpulse(ctx, dur = 2.8) {
-    const len = Math.floor(ctx.sampleRate * dur);
-    const b = ctx.createBuffer(2, len, ctx.sampleRate);
-    for (let ch = 0; ch < 2; ch++) {
-      const d = b.getChannelData(ch);
-      for (let i = 0; i < len; i++) {
-        const t = i / len;
-        d[i] = (Math.random() * 2 - 1) * Math.pow(1 - t, 2.7) * (i < 1200 ? i / 1200 : 1);
-      }
-    }
-    return b;
-  }
+  let ac = null, master = null, reverb = null, noiseBuf = null;
+  let audioOn = false;
 
   function initAudio() {
     if (ac) return;
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     ac = new AC();
-    noiseBuf = makeNoise(ac, false);
-    brownBuf = makeNoise(ac, true);
-
     const comp = ac.createDynamicsCompressor();
-    comp.threshold.value = -12; comp.ratio.value = 3.5;
+    comp.threshold.value = -10; comp.ratio.value = 4;
     master = ac.createGain(); master.gain.value = 0.0001;
-
-    reverb = ac.createConvolver(); reverb.buffer = makeImpulse(ac, 2.8);
-    const revG = ac.createGain(); revG.gain.value = 0.46;
+    // Museum gallery stone reverb impulse (3.0s)
+    const rate = ac.sampleRate, len = Math.floor(rate * 3.0);
+    const ir = ac.createBuffer(2, len, rate);
+    for (let ch = 0; ch < 2; ch++) {
+      const d = ir.getChannelData(ch);
+      for (let i = 0; i < len; i++) {
+        d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.55) * (i < 600 ? i / 600 : 1);
+      }
+    }
+    reverb = ac.createConvolver(); reverb.buffer = ir;
+    const rg = ac.createGain(); rg.gain.value = 0.42;
+    // White noise buffer for impact transient & dust
+    const nb = ac.createBuffer(1, rate * 1.2, rate);
+    const nd = nb.getChannelData(0);
+    for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+    noiseBuf = nb;
 
     master.connect(comp); comp.connect(ac.destination);
-    reverb.connect(revG); revG.connect(master);
-
-    // Rolling stereo ocean surf
-    const surf = ac.createBufferSource(); surf.buffer = brownBuf; surf.loop = true;
-    surfFilter = ac.createBiquadFilter(); surfFilter.type = 'lowpass'; surfFilter.frequency.value = 320;
-    surfGain = ac.createGain(); surfGain.gain.value = 0.25;
-    surf.connect(surfFilter); surfFilter.connect(surfGain); surfGain.connect(master);
-    surf.start();
-
-    // Soft rain hiss
-    const rain = ac.createBufferSource(); rain.buffer = noiseBuf; rain.loop = true;
-    const rainHP = ac.createBiquadFilter(); rainHP.type = 'bandpass'; rainHP.frequency.value = 1850; rainHP.Q.value = 0.55;
-    rainGain = ac.createGain(); rainGain.gain.value = 0.0;
-    rain.connect(rainHP); rainHP.connect(rainGain); rainGain.connect(master);
-    rain.start();
-
-    // Shimmering aurora choir pad
-    auroraGain = ac.createGain(); auroraGain.gain.value = 0.0;
-    [220.0, 329.63, 493.88, 659.25].forEach((f, idx) => {
-      const o = ac.createOscillator(); o.type = idx % 2 === 0 ? 'sine' : 'triangle';
-      o.frequency.value = f;
-      const g = ac.createGain(); g.gain.value = idx === 0 ? 0.16 : 0.06;
-      const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 920;
-      o.connect(lp); lp.connect(g); g.connect(auroraGain);
-      o.start();
-    });
-    auroraGain.connect(reverb); auroraGain.connect(master);
-
-    // Eclipse awe cathedral fifth drone
-    eclipseGain = ac.createGain(); eclipseGain.gain.value = 0.0;
-    [65.41, 98.0, 130.81, 196.0, 261.63].forEach((f, idx) => {
-      const o = ac.createOscillator(); o.type = idx < 2 ? 'sawtooth' : 'sine';
-      o.frequency.value = f;
-      const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = idx < 2 ? 220 : 640;
-      const g = ac.createGain(); g.gain.value = idx < 2 ? 0.10 : 0.07;
-      o.connect(lp); lp.connect(g); g.connect(eclipseGain);
-      o.start();
-    });
-    eclipseGain.connect(reverb); eclipseGain.connect(master);
+    reverb.connect(rg); rg.connect(master);
   }
 
-  function toggleSound(force) {
-    const next = typeof force === 'boolean' ? force : !state.audioOn;
+  function toggleAudio(force) {
+    const next = typeof force === 'boolean' ? force : !audioOn;
     if (next) {
       initAudio();
       if (!ac) return;
       if (ac.state === 'suspended') ac.resume();
-      state.audioOn = true;
-      master.gain.setTargetAtTime(0.76, ac.currentTime, 0.25);
-      soundBtn.classList.add('active');
-      soundLbl.textContent = 'On';
+      audioOn = true;
+      master.gain.setTargetAtTime(0.85, ac.currentTime, 0.08);
+      soundBtn.classList.add('active'); soundLbl.textContent = 'On';
+      playGoldChime(3, 0.08);
     } else {
-      state.audioOn = false;
-      if (ac && master) master.gain.setTargetAtTime(0.0001, ac.currentTime, 0.15);
-      soundBtn.classList.remove('active');
-      soundLbl.textContent = 'Sound';
+      audioOn = false;
+      if (ac && master) master.gain.setTargetAtTime(0.0001, ac.currentTime, 0.08);
+      soundBtn.classList.remove('active'); soundLbl.textContent = 'Sound';
     }
   }
 
-  function playWaterChime(bio = false) {
-    if (!ac || !state.audioOn) return;
+  function playShatterSound(spec) {
+    if (!ac || !audioOn) return;
     const now = ac.currentTime;
-    const scale = bio ? [523.25, 659.25, 783.99, 987.77, 1174.66] : [329.63, 392.0, 440.0, 523.25];
-    const f = scale[Math.floor(Math.random() * scale.length)];
+    // Sharp ceramic crack transient
+    const ns = ac.createBufferSource(); ns.buffer = noiseBuf;
+    const bp = ac.createBiquadFilter(); bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(1900 * spec.pitchBase, now);
+    bp.Q.value = 1.2;
+    const ng = ac.createGain();
+    ng.gain.setValueAtTime(spec.noiseGain, now);
+    ng.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
+    ns.connect(bp); bp.connect(ng); ng.connect(master); ng.connect(reverb);
+    ns.start(now); ns.stop(now + 0.25);
+
+    // Low body thud
+    const thud = ac.createOscillator(); const tg = ac.createGain();
+    thud.type = 'sine'; thud.frequency.setValueAtTime(145, now);
+    thud.frequency.exponentialRampToValueAtTime(42, now + 0.18);
+    tg.gain.setValueAtTime(0.45, now); tg.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
+    thud.connect(tg); tg.connect(master);
+    thud.start(now); thud.stop(now + 0.24);
+
+    // 7 resonant ceramic/glass ring modes exploding outward!
+    for (let i = 0; i < 7; i++) {
+      const o = ac.createOscillator(); const g = ac.createGain();
+      const f = (920 + Math.random() * 2400 * spec.pitchSpread + i * 260) * spec.pitchBase;
+      o.type = 'sine'; o.frequency.setValueAtTime(f, now);
+      const t0 = now + Math.random() * 0.04;
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(0.11 / (1 + i * 0.25), t0 + 0.004);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + spec.decay * (0.45 + Math.random() * 0.65));
+      o.connect(g); g.connect(master); g.connect(reverb);
+      o.start(t0); o.stop(t0 + spec.decay + 0.3);
+    }
+  }
+
+  let lastClink = 0;
+  function playShardClink(spec, energy, areaRatio) {
+    if (!ac || !audioOn) return;
+    const tMs = performance.now();
+    if (tMs - lastClink < 28) return;
+    lastClink = tMs;
+    const now = ac.currentTime;
+    const amp = Math.min(0.12, energy * 0.015 + 0.015);
+    const freq = (1350 + (1 - Math.min(1, areaRatio * 3.5)) * 2600 + Math.random() * 650) * spec.pitchBase;
     const o = ac.createOscillator(); const g = ac.createGain();
-    o.type = 'sine'; o.frequency.setValueAtTime(f, now);
-    o.frequency.exponentialRampToValueAtTime(f * (bio ? 1.03 : 0.88), now + 0.55);
-    g.gain.setValueAtTime(0.0001, now);
-    g.gain.exponentialRampToValueAtTime(bio ? 0.095 : 0.045, now + 0.015);
-    g.gain.exponentialRampToValueAtTime(0.0001, now + (bio ? 1.6 : 0.45));
-    o.connect(g); g.connect(reverb); g.connect(master);
-    o.start(now); o.stop(now + 1.7);
+    o.type = 'sine'; o.frequency.setValueAtTime(freq, now);
+    g.gain.setValueAtTime(amp, now);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.09 + spec.decay * 0.22);
+    o.connect(g); g.connect(master); g.connect(reverb);
+    o.start(now); o.stop(now + 0.45);
   }
 
-  function playMeteorHarp() {
-    if (!ac || !state.audioOn) return;
-    [1318.5, 1174.66, 987.77, 783.99].forEach((hz, i) => {
-      setTimeout(() => {
-        if (!ac || !state.audioOn) return;
-        const now = ac.currentTime;
-        const o = ac.createOscillator(); const g = ac.createGain();
-        o.type = 'sine'; o.frequency.value = hz;
-        g.gain.setValueAtTime(0.0001, now);
-        g.gain.exponentialRampToValueAtTime(0.06 - i * 0.009, now + 0.01);
-        g.gain.exponentialRampToValueAtTime(0.0001, now + 1.5);
-        o.connect(g); g.connect(reverb);
-        o.start(now); o.stop(now + 1.6);
-      }, i * 58);
-    });
-  }
-
-  function playThunder(delaySec = 0.42) {
-    if (!ac || !state.audioOn || !brownBuf) return;
-    setTimeout(() => {
-      if (!ac || !state.audioOn) return;
-      const now = ac.currentTime;
-      const src = ac.createBufferSource(); src.buffer = brownBuf;
-      const lp = ac.createBiquadFilter(); lp.type = 'lowpass';
-      lp.frequency.setValueAtTime(420, now);
-      lp.frequency.exponentialRampToValueAtTime(58, now + 2.6);
-      const g = ac.createGain();
-      g.gain.setValueAtTime(0.001, now);
-      g.gain.linearRampToValueAtTime(0.95, now + 0.09);
-      g.gain.exponentialRampToValueAtTime(0.28, now + 0.7);
-      g.gain.exponentialRampToValueAtTime(0.0001, now + 3.4);
-      src.connect(lp); lp.connect(g); g.connect(reverb); g.connect(master);
-      src.start(now); src.stop(now + 3.5);
-    }, delaySec * 1000);
-  }
-
-  function updateAudio() {
-    if (!ac || !state.audioOn) return;
+  const GOLD_NOTES = [293.66, 329.63, 392.00, 440.00, 493.88, 587.33, 659.25, 783.99];
+  function playGoldChime(idx = 0, amp = 0.09) {
+    if (!ac || !audioOn) return;
     const now = ac.currentTime;
-    const swell = 0.5 + 0.5 * Math.sin(state.t * 0.85);
-    const ecCalm = 1.0 - state.eclipse * 0.62;
-    surfGain.gain.setTargetAtTime((0.18 + swell * 0.16 + state.storm * 0.26) * ecCalm, now, 0.2);
-    surfFilter.frequency.setTargetAtTime(220 + swell * 220 + state.storm * 420, now, 0.2);
-    rainGain.gain.setTargetAtTime(state.storm * 0.20, now, 0.35);
-    const nightAmt = Math.max(0, Math.min(1, (-state.sunY + 0.04) * 3.8));
-    auroraGain.gain.setTargetAtTime(Math.max(state.aurora * 0.34, nightAmt * 0.12) * (1.0 - state.storm * 0.7), now, 0.4);
-    const tot = Math.max(0, 1 - Math.abs(state.eclipsePhase) * 2.2) * state.eclipse;
-    eclipseGain.gain.setTargetAtTime(tot * 0.32 + state.eclipse * 0.08, now, 0.45);
+    const f = GOLD_NOTES[Math.abs(idx) % GOLD_NOTES.length];
+    const o1 = ac.createOscillator(); const o2 = ac.createOscillator(); const g = ac.createGain();
+    const g2 = ac.createGain(); g2.gain.value = 0.16;
+    o1.type = 'sine'; o1.frequency.value = f;
+    o2.type = 'sine'; o2.frequency.value = f * 2.004;
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.exponentialRampToValueAtTime(amp, now + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 1.8);
+    o1.connect(g); o2.connect(g2); g2.connect(g);
+    g.connect(reverb); g.connect(master);
+    o1.start(now); o2.start(now); o1.stop(now + 1.9); o2.stop(now + 1.9);
   }
 
   /* ───────────────────────────────────────────────────────────────────────────
-   * 4. WEBGL1 PHOTOREALISTIC OCEAN, ATMOSPHERE, CLOUDS, AURORA & ECLIPSE SHADER
+   * 3. EXACT VORONOI POLYGON CLIPPING (Razor-sharp organic ceramic shards!)
    * ─────────────────────────────────────────────────────────────────────────── */
-  const VERT = `
-    attribute vec2 aPos;
-    void main() { gl_Position = vec4(aPos, 0.0, 1.0); }
-  `;
-
-  const FRAG = `
-    #ifdef GL_FRAGMENT_PRECISION_HIGH
-    precision highp float;
-    #else
-    precision mediump float;
-    #endif
-
-    uniform vec2 uRes;
-    uniform float uTime;
-    uniform vec3 uSunDir;
-    uniform float uAurora;
-    uniform float uStorm;
-    uniform float uEclipse;
-    uniform float uEclipseOffset;
-    uniform float uFlash;
-    uniform float uFlashX;
-    uniform vec4 uR0;
-    uniform vec4 uR1;
-    uniform vec4 uR2;
-    uniform vec4 uR3;
-    uniform vec4 uR4;
-    uniform vec4 uR5;
-
-    float sq(float x) { return x * x; }
-
-    float hash21(vec2 p) {
-      p = fract(p * vec2(123.34, 456.21));
-      p += dot(p, p + 45.32);
-      return fract(p.x * p.y);
-    }
-
-    float hashStar(vec2 p) {
-      vec3 p3 = fract(vec3(p.xyx) * 0.1031);
-      p3 += dot(p3, p3.yzx + 33.33);
-      return fract((p3.x + p3.y) * p3.z);
-    }
-
-    float noise2(vec2 p) {
-      vec2 i = floor(p);
-      vec2 f = fract(p);
-      f = f * f * (3.0 - 2.0 * f);
-      float a = hash21(i);
-      float b = hash21(i + vec2(1.0, 0.0));
-      float c = hash21(i + vec2(0.0, 1.0));
-      float d = hash21(i + vec2(1.0, 1.0));
-      return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
-    }
-
-    float fbm(vec2 p) {
-      float v = 0.0;
-      float a = 0.5;
-      mat2 m = mat2(0.80, -0.60, 0.60, 0.80);
-      for (int i = 0; i < 4; i++) {
-        v += a * noise2(p);
-        p = m * p * 2.06 + vec2(13.1, 7.7);
-        a *= 0.5;
-      }
-      return v;
-    }
-
-    // Crisp ocean ripple contribution from a single user touch
-    float rippleH(vec2 p, vec4 r) {
-      if (r.w < 0.005 || r.z > 5.5) return 0.0;
-      float d = length(p - r.xy);
-      float front = r.z * 2.4;
-      float env = exp(-sq(d - front) * 1.45) * exp(-r.z * 0.68) * r.w;
-      return sin((d - front) * 10.5) * 0.16 * env;
-    }
-    float rippleGlow(vec2 p, vec4 r) {
-      if (r.w < 0.005 || r.z > 5.5) return 0.0;
-      float d = length(p - r.xy);
-      float front = r.z * 2.4;
-      float env = exp(-sq(d - front) * 2.2) * exp(-r.z * 0.56) * r.w;
-      float breakUp = 0.55 + 0.45 * noise2(p * 2.8 + r.z * 0.9);
-      return (0.5 + 0.5 * sin((d - front) * 11.0)) * env * breakUp;
-    }
-
-    // Fast Seascape-inspired choppy ocean heightfield
-    float oceanH(vec2 p, float t, float choppy) {
-      float h = 0.0;
-      float amp = 0.25 * choppy;
-      float spd = 0.95 + uStorm * 1.25;
-      vec2 q = p * 0.52;
-      mat2 rot = mat2(0.84, 0.54, -0.54, 0.84);
-      for (int i = 0; i < 5; i++) {
-        float fi = float(i);
-        float w1 = sin(q.x + t * spd * (1.05 + fi * 0.24) + cos(q.y * 0.82 - t * 0.65));
-        float w2 = cos(q.y * 1.18 - t * spd * (0.85 + fi * 0.22) + sin(q.x * 0.72 + t * 0.52));
-        float ridge = 1.0 - abs(w1 * 0.55 + w2 * 0.45);
-        h += pow(max(ridge, 0.0), 1.85) * amp;
-        q = rot * q * 1.92 + vec2(3.7, 2.3);
-        amp *= 0.45;
-      }
-      // User touch ripples!
-      h += rippleH(p, uR0) + rippleH(p, uR1) + rippleH(p, uR2)
-         + rippleH(p, uR3) + rippleH(p, uR4) + rippleH(p, uR5);
-      return h;
-    }
-
-    // Natural jittered star layer (zero grid artifacts!)
-    vec3 starLayer(vec2 suv, float thresh, float size, float t) {
-      vec2 sid = floor(suv);
-      vec2 sf = fract(suv) - 0.5;
-      float h = hashStar(sid);
-      if (h < thresh) return vec3(0.0);
-      vec2 j = vec2(hashStar(sid + 17.3), hashStar(sid + 41.7)) - 0.5;
-      float d = length(sf - j * 0.68);
-      float bright = smoothstep(thresh, 1.0, h);
-      float tw = 0.68 + 0.32 * sin(t * (1.8 + hashStar(sid + 5.1) * 3.8) + h * 120.0);
-      float core = exp(-d * d * size);
-      vec3 c = mix(vec3(0.68, 0.82, 1.0), vec3(1.0, 0.86, 0.68), hashStar(sid + 91.2));
-      return c * core * (0.35 + bright * 2.4) * tw;
-    }
-
-    // Photographic linear-space atmosphere, clouds, stars, vivid Aurora & Vantablack Eclipse!
-    vec3 renderSky(vec3 rd, bool reflectMode) {
-      float elev = uSunDir.y;
-      float day = smoothstep(0.10, 0.44, elev);
-      float gold = smoothstep(-0.12, 0.14, elev) * (1.0 - day * 0.92);
-      float night = smoothstep(0.05, -0.14, elev);
-
-      // Eclipse totality darkening (dramatic even at mid-elevation!)
-      float tot = uEclipse * smoothstep(0.20, 0.015, abs(uEclipseOffset));
-      float darkAmt = clamp(max(night, tot * 0.95), 0.0, 1.0);
-
-      // True photographic linear colors (rich deep shadows, zero washed-out fog!)
-      vec3 zenNight = vec3(0.0010, 0.0024, 0.010);
-      vec3 zenGold  = vec3(0.009, 0.014, 0.068);
-      vec3 zenDay   = vec3(0.020, 0.092, 0.34);
-
-      vec3 horNight = vec3(0.003, 0.008, 0.024);
-      vec3 horGold  = vec3(0.96, 0.19, 0.04);
-      vec3 horRose  = vec3(0.38, 0.065, 0.14);
-      vec3 horDay   = vec3(0.16, 0.38, 0.68);
-
-      vec3 zen = mix(zenNight, zenGold, smoothstep(-0.16, 0.06, elev));
-      zen = mix(zen, zenDay, day);
-
-      float sideWarm = clamp(0.55 + (0.5 - abs(rd.x - uSunDir.x)) * 0.9, 0.0, 1.0);
-      vec3 horSunset = mix(horRose, horGold, sideWarm);
-      vec3 hor = mix(horNight, horSunset, smoothstep(-0.16, 0.08, elev));
-      hor = mix(hor, horDay, day);
-
-      // Eclipse eerie deep-indigo twilight
-      zen = mix(zen, vec3(0.0005, 0.0012, 0.006), tot * 0.98);
-      hor = mix(hor, vec3(0.032, 0.014, 0.034), tot * 0.95);
-      // Brooding dark Storm thunderhead sky
-      zen = mix(zen, vec3(0.004, 0.006, 0.013), uStorm * 0.96);
-      hor = mix(hor, vec3(0.018, 0.026, 0.046), uStorm * 0.94);
-
-      float up = clamp(rd.y, 0.0, 1.0);
-      vec3 sky = mix(hor, zen, pow(up, 0.38));
-
-      vec2 rdProj = rd.xy / max(rd.z, 0.18);
-      vec2 sunProj = uSunDir.xy / max(uSunDir.z, 0.25);
-
-      // Rich warm Mie sunset haze tight around the sun (zero storm leak!)
-      float sDot = max(dot(rd, normalize(uSunDir)), 0.0);
-      vec3 sunHue = mix(vec3(1.0, 0.30, 0.04), vec3(1.0, 0.92, 0.72), day);
-      float stormClear = smoothstep(0.75, 0.05, uStorm);
-      float sunVis = stormClear * (1.0 - tot * 0.94) * smoothstep(-0.12, 0.04, elev);
-      sky += sunHue * pow(sDot, 8.0) * (0.28 + gold * 0.88) * sunVis;
-      sky += mix(vec3(1.0, 0.65, 0.24), vec3(1.0, 0.96, 0.86), day) * pow(sDot, 48.0) * 0.82 * sunVis;
-
-      // Crisp randomized dual-layer starfield (sky only — no hard speckles on waves!)
-      float starVis = clamp(darkAmt * stormClear * smoothstep(0.01, 0.16, rd.y), 0.0, 1.0);
-      if (starVis > 0.02 && !reflectMode) {
-        vec3 st = starLayer(rdProj * 85.0, 0.955, 220.0, uTime)
-                + starLayer(rdProj * 160.0 + vec2(31.7, 11.4), 0.945, 260.0, uTime) * 0.65;
-        float mwBand = exp(-sq((rd.x * 0.72 - rd.y * 0.85 + 0.16) * 4.2));
-        float mwDust = fbm(rdProj * 5.2 + vec2(1.4, -0.6));
-        sky += (st + vec3(0.026, 0.040, 0.092) * mwBand * mwDust * 1.1) * starVis;
-      }
-
-      // ── Vivid Sweeping Northern Lights (Aurora Borealis!) ──
-      float aurVis = clamp(uAurora * stormClear * (0.45 + 0.55 * darkAmt), 0.0, 1.0);
-      if (aurVis > 0.01 && rd.y > 0.015) {
-        vec3 aur = vec3(0.0);
-        for (int i = 0; i < 3; i++) {
-          float fi = float(i);
-          float drift = uTime * (0.22 + fi * 0.07);
-          float baseLine = 0.16 + fi * 0.085
-            + sin(rdProj.x * (2.2 + fi * 0.75) + drift + fi * 2.1) * 0.085
-            + (fbm(vec2(rdProj.x * 1.4 + drift * 0.4, fi * 3.7)) - 0.5) * 0.14;
-          float dy = rdProj.y - baseLine;
-          float lowerSharp = smoothstep(-0.022, 0.012, dy);
-          float upperFade = exp(-max(dy, 0.0) * (5.2 - fi * 0.8));
-          float verticalRays = 0.48 + 0.52 * sin(rdProj.x * (22.0 + fi * 9.0) + drift * 2.2 + fbm(vec2(rdProj.x * 3.0, drift)) * 6.0);
-          float curtain = lowerSharp * upperFade * verticalRays;
-          vec3 greenCol = vec3(0.04, 1.15, 0.58);
-          vec3 cyanCol  = vec3(0.05, 0.75, 0.95);
-          vec3 violCol  = vec3(0.52, 0.14, 0.95);
-          vec3 ac = mix(greenCol, cyanCol, smoothstep(0.0, 0.12, dy));
-          ac = mix(ac, violCol, smoothstep(0.11, 0.28, dy));
-          aur += ac * curtain * (0.85 - fi * 0.18);
+  function clipPolyHalfPlane(poly, ax, ay, nx, ny) {
+    // Keep points where dot(p - a, n) <= 0
+    const out = [];
+    const n = poly.length;
+    if (!n) return out;
+    for (let i = 0; i < n; i++) {
+      const p1 = poly[i];
+      const p2 = poly[(i + 1) % n];
+      const d1 = (p1[0] - ax) * nx + (p1[1] - ay) * ny;
+      const d2 = (p2[0] - ax) * nx + (p2[1] - ay) * ny;
+      if (d1 <= 0) {
+        out.push(p1);
+        if (d2 > 0) {
+          const t = d1 / (d1 - d2);
+          out.push([p1[0] + (p2[0] - p1[0]) * t, p1[1] + (p2[1] - p1[1]) * t]);
         }
-        float edgeMask = smoothstep(0.015, 0.10, rd.y) * smoothstep(0.95, 0.45, rd.y);
-        sky += aur * aurVis * edgeMask * (reflectMode ? 1.15 : 1.0);
+      } else if (d2 <= 0) {
+        const t = d1 / (d1 - d2);
+        out.push([p1[0] + (p2[0] - p1[0]) * t, p1[1] + (p2[1] - p1[1]) * t]);
       }
-
-      // ── Dramatic Lit Volumetric Clouds (drawn BEHIND Eclipse moon!) ──
-      if (rd.y > 0.012) {
-        float cPlane = (reflectMode ? 2.2 : 1.95) / (rd.y + 0.10);
-        vec2 cp = rd.xz * cPlane + vec2(uTime * (0.04 + uStorm * 0.16), uTime * 0.015);
-        float c1 = fbm(cp * 0.42);
-        float c2 = fbm(cp * 0.92 + vec2(c1 * 1.1, -uTime * 0.025));
-        float cov = mix(0.50, 0.20, uStorm);
-        cov = mix(cov, 0.76, max(uAurora * 0.85, uEclipse * 0.92));
-        float dens = smoothstep(cov, cov + 0.30, c1 * 0.65 + c2 * 0.35);
-
-        vec2 sunStep = normalize(uSunDir.xz + vec2(0.001, 0.01)) * 0.22;
-        float litSample = fbm((cp + sunStep) * 0.42);
-        float rimLit = clamp((c1 - litSample) * 4.4 + 0.38, 0.0, 1.0);
-
-        vec3 cDark = mix(vec3(0.004, 0.008, 0.020), vec3(0.045, 0.028, 0.052), smoothstep(-0.14, 0.14, elev));
-        cDark = mix(cDark, vec3(0.18, 0.24, 0.34), day * 0.82);
-        cDark = mix(cDark, vec3(0.008, 0.012, 0.020), uStorm * 0.95);
-
-        vec3 cLit = mix(vec3(0.028, 0.042, 0.088), vec3(1.15, 0.34, 0.08), smoothstep(-0.10, 0.12, elev));
-        cLit = mix(cLit, vec3(0.88, 0.90, 0.94), day * 0.85);
-        cLit = mix(cLit, vec3(0.032, 0.045, 0.072), uStorm * 0.92);
-
-        float boltDist = exp(-sq((rd.x - uFlashX) * 2.0));
-        cLit += vec3(1.2, 1.4, 2.2) * uFlash * (0.4 + 1.4 * boltDist);
-
-        vec3 cloudCol = mix(cDark, cLit, rimLit * (0.45 + 0.55 * pow(sDot, 2.0)));
-        float fadeH = smoothstep(0.012, 0.14, rd.y);
-        sky = mix(sky, cloudCol, dens * fadeH * (reflectMode ? 0.58 : 0.88));
-      }
-
-      // ── Sun / Serene Night Moon / Pure Vantablack Solar Eclipse Corona! ──
-      float sAng = length(rdProj - sunProj);
-      if (elev > -0.09 && rd.z > 0.0) {
-        float sunR = 0.052;
-        float sunFade = stormClear * smoothstep(-0.08, 0.03, elev);
-        float halo = exp(-max(sAng - sunR * 0.8, 0.0) * 14.0) * (1.0 - tot * 0.72) * sunFade;
-        sky += mix(vec3(1.0, 0.42, 0.10), vec3(1.0, 0.90, 0.65), day) * halo * 0.72;
-        float sDisc = smoothstep(sunR + 0.005, sunR - 0.003, sAng) * sunFade;
-        vec3 sunCol = mix(vec3(2.2, 0.78, 0.22), vec3(2.6, 2.4, 2.0), day);
-        sky = mix(sky, sunCol, sDisc);
-
-        if (uEclipse > 0.05) {
-          vec2 mCenter = sunProj + vec2(uEclipseOffset, 0.0);
-          float mAng = length(rdProj - mCenter);
-          // Organic silk-white coronal streamers strictly outside lunar limb!
-          float pAng = atan(rdProj.y - mCenter.y, rdProj.x - mCenter.x);
-          vec2 cDir = vec2(cos(pAng), sin(pAng));
-          float plume = 0.50 + 0.65 * fbm(cDir * 2.2 + vec2(uTime * 0.03, -uTime * 0.02))
-                      + 0.25 * fbm(cDir * 4.8 - vec2(0.0, uTime * 0.04));
-          float outerR = max(mAng - sunR * 0.96, 0.0);
-          float corona = exp(-outerR * (10.5 - plume * 3.0)) * smoothstep(sunR * 0.95, sunR * 1.12, mAng) * tot;
-          float chromo = exp(-sq((mAng - sunR * 1.01) * 90.0)) * tot;
-          sky += mix(vec3(0.76, 0.88, 1.0), vec3(1.0, 0.95, 0.82), 0.4) * corona * (1.2 + plume * 0.5);
-          sky += vec3(1.35, 0.34, 0.18) * chromo * 0.95;
-
-          float kiss = smoothstep(0.004, 0.025, abs(uEclipseOffset)) * smoothstep(0.14, 0.04, abs(uEclipseOffset));
-          vec2 kissDir = normalize(vec2(uEclipseOffset >= 0.0 ? -1.0 : 1.0, 0.22));
-          float glintPos = length(rdProj - (mCenter + kissDir * sunR));
-          sky += vec3(3.8, 3.2, 2.2) * exp(-glintPos * 38.0) * kiss * uEclipse * 1.8;
-
-          // Pure 100% opaque VANTABLACK lunar disc once eclipse engages!
-          float mMask = smoothstep(sunR + 0.0025, sunR - 0.002, mAng) * smoothstep(0.10, 0.65, uEclipse);
-          sky = mix(sky, vec3(0.0), mMask);
-        }
-      } else if (elev <= -0.04 && rd.z > 0.0 && stormClear > 0.05) {
-        vec2 moonDir = vec2(-sunProj.x * 0.7 + 0.22, 0.31);
-        float mAng = length(rdProj - moonDir);
-        float mGlow = exp(-mAng * 10.5) * night * stormClear;
-        sky += vec3(0.18, 0.30, 0.58) * mGlow * 0.55;
-        float mDisc = smoothstep(0.036, 0.032, mAng) * night * stormClear;
-        float crater = 0.78 + 0.22 * fbm((rdProj - moonDir) * 58.0);
-        sky = mix(sky, vec3(1.15, 1.22, 1.38) * crater, mDisc);
-      }
-
-      // Delicate thin horizon glow (skipped inside lunar disc)
-      float mist = exp(-abs(rd.y) * 28.0);
-      sky = mix(sky, hor * (0.95 + uFlash * 0.6), mist * 0.24);
-      return sky;
     }
-
-    void main() {
-      vec2 p = (gl_FragCoord.xy - 0.5 * uRes) / min(uRes.x, uRes.y);
-      // Place horizon slightly below center for grand sky (56% sky / 44% ocean!)
-      vec3 rd = normalize(vec3(p.x, p.y + 0.055, 1.18));
-      vec3 ro = vec3(0.0, 1.38, 0.0);
-
-      vec3 col;
-      if (rd.y >= 0.0) {
-        col = renderSky(rd, false);
-      } else {
-        // ── Photorealistic Mirror Ocean Plane! ──
-        float dist = -ro.y / min(rd.y, -0.004);
-        dist = min(dist, 55.0);
-        vec2 wp = ro.xz + rd.xz * dist;
-        float choppy = (0.72 + uStorm * 1.15) * (1.0 - uEclipse * 0.42);
-
-        float eps = 0.035 + dist * 0.011;
-        float hC = oceanH(wp, uTime, choppy);
-        float hX = oceanH(wp + vec2(eps, 0.0), uTime, choppy);
-        float hZ = oceanH(wp + vec2(0.0, eps), uTime, choppy);
-        float ampFade = exp(-dist * 0.042);
-        vec3 n = normalize(vec3((hC - hX) * ampFade / eps, 1.0, (hC - hZ) * ampFade / eps));
-
-        vec3 reflDir = reflect(rd, n);
-        reflDir.y = max(reflDir.y, 0.015);
-        vec3 reflCol = renderSky(reflDir, true);
-
-        float ndv = clamp(dot(n, -rd), 0.0, 1.0);
-        float fres = 0.04 + 0.96 * pow(max(1.0 - ndv, 0.0), 4.0);
-
-        float day = smoothstep(0.10, 0.44, uSunDir.y);
-        float night = smoothstep(0.05, -0.14, uSunDir.y);
-        vec3 deepSea = mix(vec3(0.001, 0.004, 0.012), vec3(0.004, 0.032, 0.068), day);
-        deepSea = mix(deepSea, vec3(0.003, 0.008, 0.016), uStorm * 0.85);
-        // Subtle turquoise subsurface glow inside sunlit crests
-        float crest = clamp(hC * 1.45, 0.0, 1.0);
-        vec3 sssCol = mix(vec3(0.006, 0.035, 0.055), vec3(0.025, 0.24, 0.28), day) * (1.0 - uStorm * 0.7);
-        vec3 waterCol = mix(deepSea, sssCol, crest * 0.55);
-
-        // Whitecap spray on fierce storm crests
-        float whitecap = smoothstep(0.32, 0.56, hC) * uStorm * 0.42;
-        waterCol += vec3(0.18, 0.24, 0.32) * whitecap;
-
-        col = mix(waterCol, reflCol, fres);
-
-        // Crisp blazing Sun glitter column dancing toward the viewer!
-        vec3 sunN = normalize(uSunDir);
-        vec3 hVec = normalize(sunN - rd);
-        float elev = uSunDir.y;
-        float tot = uEclipse * smoothstep(0.20, 0.015, abs(uEclipseOffset));
-        float specTight = pow(max(dot(n, hVec), 0.0), 280.0);
-        float specBroad = pow(max(dot(n, hVec), 0.0), 32.0);
-        vec3 glitterCol = mix(vec3(1.0, 0.38, 0.08), vec3(1.0, 0.94, 0.76), day);
-        float sVis = (1.0 - uStorm) * (1.0 - tot * 0.88) * smoothstep(-0.08, 0.03, elev);
-        col += glitterCol * (specTight * 2.2 + specBroad * 0.42) * sVis;
-
-        // Silver corona / moonlight path across blackened sea!
-        if (tot > 0.25) {
-          float cSpec = pow(max(dot(n, hVec), 0.0), 64.0);
-          col += vec3(0.55, 0.68, 0.92) * cSpec * tot * 0.65;
-        }
-        if (elev <= -0.04 && uStorm < 0.85) {
-          vec3 mDir = normalize(vec3(-uSunDir.x * 0.7 + 0.22, 0.31, 1.0));
-          float mSpec = pow(max(dot(n, normalize(mDir - rd)), 0.0), 140.0);
-          col += vec3(0.65, 0.80, 1.0) * mSpec * night * 1.15 * (1.0 - uStorm);
-        }
-
-        // Organic electric-cyan BIOLUMINESCENCE on touch ripples & breaking crests at night!
-        float bioAmt = clamp(max(uAurora, night * 0.95), 0.0, 1.0);
-        if (bioAmt > 0.05) {
-          float rg = rippleGlow(wp, uR0) + rippleGlow(wp, uR1) + rippleGlow(wp, uR2)
-                   + rippleGlow(wp, uR3) + rippleGlow(wp, uR4) + rippleGlow(wp, uR5);
-          float foam = smoothstep(0.28, 0.56, hC) * (0.28 + 0.35 * noise2(wp * 2.2)) * uAurora;
-          vec3 bioCol = mix(vec3(0.01, 0.42, 1.0), vec3(0.06, 1.0, 0.84), clamp(rg * 0.85, 0.0, 1.0));
-          col += bioCol * (rg * 1.85 + foam * 0.45) * bioAmt;
-        }
-
-        // Electric white-blue sheen across wet storm waves on lightning flash!
-        col += vec3(0.45, 0.68, 1.25) * uFlash * (0.35 + 0.85 * fres) * exp(-sq((rd.x - uFlashX) * 1.8));
-
-        // Crisp subtle aerial horizon blend
-        float hFog = exp(-dist * 0.036);
-        vec3 horCol = renderSky(normalize(vec3(rd.x, 0.008, rd.z)), true);
-        col = mix(horCol, col, hFog);
-      }
-
-      // ACES Filmic Tone Mapping + subtle vignette + anti-banding dither
-      col = max(col, vec3(0.0));
-      col = (col * (2.51 * col + 0.03)) / (col * (2.43 * col + 0.59) + 0.14);
-      float vig = 1.0 - smoothstep(0.72, 1.62, length(p * vec2(0.84, 1.0)));
-      col *= mix(0.68, 1.0, vig);
-      col = pow(clamp(col, 0.0, 1.0), vec3(1.0 / 2.2));
-      col += (hash21(gl_FragCoord.xy + fract(uTime)) - 0.5) * 0.007;
-
-      gl_FragColor = vec4(col, 1.0);
-    }
-  `;
-
-  let gl = null, prog = null, locs = {};
-  function compile(type, src) {
-    const s = gl.createShader(type);
-    gl.shaderSource(s, src);
-    gl.compileShader(s);
-    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
-      console.error('Shader error:', gl.getShaderInfoLog(s));
-      return null;
-    }
-    return s;
+    return out;
   }
-  function initGL() {
-    try {
-      gl = glCanvas.getContext('webgl', { antialias: false, alpha: false, powerPreference: 'high-performance' })
-        || glCanvas.getContext('experimental-webgl');
-      if (!gl) return false;
-      const vs = compile(gl.VERTEX_SHADER, VERT);
-      const fs = compile(gl.FRAGMENT_SHADER, FRAG);
-      if (!vs || !fs) return false;
-      prog = gl.createProgram();
-      gl.attachShader(prog, vs); gl.attachShader(prog, fs);
-      gl.linkProgram(prog);
-      if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { console.error(gl.getProgramInfoLog(prog)); return false; }
-      gl.useProgram(prog);
-      const buf = gl.createBuffer();
-      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-      const ap = gl.getAttribLocation(prog, 'aPos');
-      gl.enableVertexAttribArray(ap);
-      gl.vertexAttribPointer(ap, 2, gl.FLOAT, false, 0, 0);
-      ['uRes','uTime','uSunDir','uAurora','uStorm','uEclipse','uEclipseOffset',
-       'uFlash','uFlashX','uR0','uR1','uR2','uR3','uR4','uR5'].forEach(n => { locs[n] = gl.getUniformLocation(prog, n); });
-      state.webglOk = true;
-      return true;
-    } catch (e) { console.error(e); return false; }
+
+  function polyStats(poly) {
+    let area = 0, cx = 0, cy = 0;
+    for (let i = 0; i < poly.length; i++) {
+      const [x0, y0] = poly[i];
+      const [x1, y1] = poly[(i + 1) % poly.length];
+      const c = x0 * y1 - x1 * y0;
+      area += c;
+      cx += (x0 + x1) * c;
+      cy += (y0 + y1) * c;
+    }
+    area *= 0.5;
+    if (Math.abs(area) < 1e-4) return { area: 0, cx: 0, cy: 0 };
+    return { area: Math.abs(area), cx: cx / (6 * area), cy: cy / (6 * area) };
+  }
+
+  function generateVoronoiCells(w, h, hx, hy, count = 34) {
+    const seeds = [[hx, hy]];
+    // Cluster dense impact shards near (hx, hy) + wider radial rings!
+    for (let i = 1; i < count; i++) {
+      const ring = i < 9 ? 0.08 + Math.random() * 0.14
+                 : i < 20 ? 0.22 + Math.random() * 0.24
+                 : 0.42 + Math.random() * 0.52;
+      const ang = (i * 2.39996) + (Math.random() - 0.5) * 0.65;
+      const sx = hx + Math.cos(ang) * ring * Math.max(w, h) * 0.92;
+      const sy = hy + Math.sin(ang) * ring * Math.max(w, h) * 0.92;
+      seeds.push([
+        Math.max(-w * 0.1, Math.min(w * 1.1, sx)),
+        Math.max(-h * 0.1, Math.min(h * 1.1, sy))
+      ]);
+    }
+    const base = [[0, 0], [w, 0], [w, h], [0, h]];
+    const cells = [];
+    for (let i = 0; i < seeds.length; i++) {
+      let poly = base;
+      const [xi, yi] = seeds[i];
+      for (let j = 0; j < seeds.length; j++) {
+        if (i === j) continue;
+        const [xj, yj] = seeds[j];
+        const mx = (xi + xj) * 0.5, my = (yi + yj) * 0.5;
+        const nx = xj - xi, ny = yj - yi;
+        poly = clipPolyHalfPlane(poly, mx, my, nx, ny);
+        if (poly.length < 3) break;
+      }
+      if (poly.length >= 3) {
+        const st = polyStats(poly);
+        if (st.area > 80) cells.push({ poly, ...st, seed: seeds[i] });
+      }
+    }
+    return cells;
   }
 
   /* ───────────────────────────────────────────────────────────────────────────
-   * 5. PROJECTION HELPERS & CANVAS2D STORY FX (Lightning, Meteors, Birds, Rain)
+   * 4. SCENE STATE & ASSETS
    * ─────────────────────────────────────────────────────────────────────────── */
-  function sunToScreen(sx, sy) {
-    const w = window.innerWidth, h = window.innerHeight;
-    const m = Math.min(w, h);
-    // Exact inverse of shader rd = normalize(vec3(p.x, p.y + 0.055, 1.18))
-    const px = sx * 1.18;
-    const py = sy * 1.18 - 0.055;
-    return [w * 0.5 + px * m, h * 0.5 - py * m];
-  }
-  function screenToSun(cx, cy) {
-    const w = window.innerWidth, h = window.innerHeight;
-    const m = Math.min(w, h);
-    const px = (cx - w * 0.5) / m;
-    const py = -(cy - h * 0.5) / m;
-    return [Math.max(-0.85, Math.min(0.85, px / 1.18)), Math.max(-0.34, Math.min(0.68, (py + 0.055) / 1.18))];
-  }
-  function screenToWater(cx, cy) {
-    const w = window.innerWidth, h = window.innerHeight;
-    const m = Math.min(w, h);
-    const px = (cx - w * 0.5) / m;
-    const py = -(cy - h * 0.5) / m;
-    const rx = px, ry = py + 0.055, rz = 1.18;
-    if (ry >= -0.025) return null;
-    const rl = Math.hypot(rx, ry, rz);
-    const dist = Math.min(34, -1.38 / (ry / rl));
-    return [(rx / rl) * dist, (rz / rl) * dist];
-  }
-  function horizonY() {
-    const w = window.innerWidth, h = window.innerHeight;
-    return h * 0.5 + 0.055 * Math.min(w, h);
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const subTxt = document.getElementById('subTxt');
+  const statLeft = document.getElementById('statLeft');
+  const mendRow = document.getElementById('mendRow');
+  const mendBtn = document.getElementById('mendBtn');
+  const soundBtn = document.getElementById('soundBtn');
+  const soundLbl = document.getElementById('soundLbl');
+  const saveBtn = document.getElementById('saveBtn');
+  const freshBtn = document.getElementById('freshBtn');
+  const whisper = document.getElementById('whisper');
+  const toast = document.getElementById('toast');
+  const vBtns = Array.from(document.querySelectorAll('.v-btn'));
+
+  let bgImg = new Image();
+  let bgLoaded = false;
+  bgImg.onload = () => { bgLoaded = true; };
+  bgImg.src = './assets/gallery.webp';
+
+  const vesselImgs = {};
+  Object.keys(VESSELS).forEach(k => {
+    const im = new Image();
+    im.onload = () => { if (k === curKey && !workCanvas) setupVessel(k); };
+    im.src = VESSELS[k].src;
+    vesselImgs[k] = im;
+  });
+
+  let curKey = 'porcelain';
+  let workCanvas = null;       // live vessel image with permanent baked 24k gold scars!
+  let glowCanvas = null;       // offscreen silhouette-masked molten gold & glint buffer!
+  let workAlphaData = null;    // ImageData alpha snapshot for exact hit-testing & opaque shard filtering
+  let workW = 0, workH = 0;
+
+  let mode = 'intact';         // 'intact' | 'hitstop' | 'shattered' | 'mending'
+  let shards = [];
+  let pendingEdges = [];       // edges from current break waiting to turn molten gold!
+  let allGoldEdges = [];       // permanent accumulated gold crack paths for live cursor specular glint!
+  let fractureCount = 0;
+  let goldHeat = 0;            // 1.0 molten orange → 0.0 cool 24k gold
+  let hitStopT = 0;
+  let hitPt = { x: 0.5, y: 0.5 };
+  let shake = 0;
+  let dust = [];
+  let sparkles = [];
+  let motes = Array.from({ length: 28 }, () => ({
+    x: Math.random(), y: Math.random(),
+    vx: 0.004 + Math.random() * 0.009,
+    vy: -0.002 + Math.random() * 0.005,
+    r: 0.8 + Math.random() * 1.9,
+    a: 0.12 + Math.random() * 0.34,
+    ph: Math.random() * 6.28
+  }));
+  let pointer = { x: 0.35, y: 0.32, active: false, down: false, vx: 0, vy: 0 };
+  let lastMendChime = 0;
+  let chimeIdx = 0;
+  let t = 0;
+  let hasBrokenOnce = false;
+
+  // Deterministic organic fracture crack polyline (zero straight ruler lines!)
+  function traceCrack(targetCtx, x1, y1, x2, y2) {
+    const dx = x2 - x1, dy = y2 - y1;
+    const len = Math.hypot(dx, dy);
+    if (len < 12) { targetCtx.moveTo(x1, y1); targetCtx.lineTo(x2, y2); return; }
+    const nx = -dy / len, ny = dx / len;
+    const seed = Math.sin(x1 * 12.9898 + y1 * 78.233 + x2 * 37.719 + y2 * 93.989);
+    const steps = 4;
+    const amp = Math.min(4.8, len * 0.085);
+    targetCtx.moveTo(x1, y1);
+    for (let i = 1; i < steps; i++) {
+      const f = i / steps;
+      const taper = Math.sin(f * Math.PI);
+      const jitter = Math.sin(seed * 43758.5 + i * 2.91) * amp * taper;
+      targetCtx.lineTo(x1 + dx * f + nx * jitter, y1 + dy * f + ny * jitter);
+    }
+    targetCtx.lineTo(x2, y2);
   }
 
-  function addRipple(wx, wz, amp = 1.0) {
-    const r = state.ripples[state.nextRipple];
-    state.nextRipple = (state.nextRipple + 1) % state.ripples.length;
-    r.x = wx; r.z = wz; r.age = 0; r.amp = amp;
-  }
-
-  function spawnLightning(normX) {
-    const w = window.innerWidth, hy = horizonY();
-    const xStart = w * (0.5 + (normX ?? (Math.random() * 0.9 - 0.45)) * 0.72);
-    const segs = [];
-    const build = (x1, y1, x2, y2, disp, depth) => {
-      if (depth === 0) { segs.push([x1, y1, x2, y2, 1.0]); return; }
-      const mx = (x1 + x2) * 0.5 + (Math.random() - 0.5) * disp;
-      const my = (y1 + y2) * 0.5 + (Math.random() - 0.35) * disp * 0.25;
-      build(x1, y1, mx, my, disp * 0.52, depth - 1);
-      build(mx, my, x2, y2, disp * 0.52, depth - 1);
-      if (depth >= 2 && Math.random() < 0.45) {
-        build(mx, my, mx + (Math.random() - 0.5) * disp * 1.4, my + disp * 1.1, disp * 0.42, depth - 2);
-      }
-    };
-    build(xStart, -10, xStart + (Math.random() - 0.5) * 90, hy + 8, 95, 5);
-    state.bolts.push({ segs, life: 0.36, max: 0.36 });
-    state.flash = 1.0;
-    state.flashX = ((xStart - w * 0.5) / Math.min(w, window.innerHeight));
-    playThunder(0.28 + Math.random() * 0.42);
-  }
-
-  function spawnMeteor(startX, startY, vx, vy) {
-    const w = window.innerWidth, hy = horizonY();
-    const x = startX ?? (w * (0.15 + Math.random() * 0.65));
-    const y = startY ?? (hy * (0.08 + Math.random() * 0.32));
-    const dx = vx ?? (480 + Math.random() * 260) * (Math.random() < 0.5 ? 1 : -1);
-    const dy = vy ?? (140 + Math.random() * 120);
-    state.meteors.push({ x, y, vx: dx, vy: dy, trail: [], age: 0, max: 1.05 });
-    playMeteorHarp();
+  function showToast(msg) {
+    toast.textContent = msg; toast.classList.add('show');
+    clearTimeout(showToast._t); showToast._t = setTimeout(() => toast.classList.remove('show'), 2200);
   }
 
   function resize() {
-    const w = window.innerWidth, h = window.innerHeight;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    fxCanvas.width = Math.round(w * dpr); fxCanvas.height = Math.round(h * dpr);
-    fx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    if (gl) {
-      const s = Math.min(dpr, 1.4) * state.renderScale;
-      glCanvas.width = Math.max(320, Math.round(w * s));
-      glCanvas.height = Math.max(200, Math.round(h * s));
-      gl.viewport(0, 0, glCanvas.width, glCanvas.height);
+    canvas.width = Math.round(window.innerWidth * dpr);
+    canvas.height = Math.round(window.innerHeight * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  // Compute exact gallery cover transform and stone plinth top Y!
+  function getLayout() {
+    const W = window.innerWidth, H = window.innerHeight;
+    let drawW = W, drawH = H, ox = 0, oy = 0;
+    if (bgLoaded && bgImg.naturalWidth > 0) {
+      const iw = bgImg.naturalWidth, ih = bgImg.naturalHeight;
+      const sc = Math.max(W / iw, H / ih);
+      drawW = iw * sc; drawH = ih * sc;
+      ox = (W - drawW) * 0.5;
+      oy = (H - drawH) * 0.58;
+      if (oy > 0) oy = 0;
+      if (oy + drawH < H) oy = H - drawH;
+    }
+    // Flat basalt plinth surface band sits around 78.2% down gallery.webp
+    const shelfY = bgLoaded ? oy + drawH * 0.782 : H * 0.785;
+    const spec = VESSELS[curKey];
+    const vh = Math.min(H * spec.heightFrac, W * 0.72);
+    const aspect = workW > 0 ? workW / workH : 0.65;
+    const vw = vh * aspect;
+    const vx = W * 0.5 - vw * 0.5;
+    const vy = shelfY - vh + 6; // firmly seated right onto stone plinth!
+    return { W, H, drawW, drawH, ox, oy, shelfY, vx, vy, vw, vh };
+  }
+
+  function updateLabels() {
+    const spec = VESSELS[curKey];
+    const seamCount = allGoldEdges.length;
+    statLeft.textContent = `Scars ${fractureCount} · Seams ${seamCount}`;
+    if (mode === 'intact') {
+      subTxt.textContent = fractureCount === 0
+        ? `${spec.name} · ${spec.era} · Untouched`
+        : `${spec.name} · Repaired · ${fractureCount} ${fractureCount === 1 ? 'scar' : 'scars'} · ${seamCount} gold seams`;
+    } else if (mode === 'shattered') {
+      const homed = shards.filter(s => s.state === 'home').length;
+      subTxt.textContent = `${spec.name} · ${shards.length - homed} fragments scattered · Sweep or mend`;
+    } else if (mode === 'mending') {
+      subTxt.textContent = `${spec.name} · Pouring 24k molten gold…`;
     }
   }
 
-  function drawFX(dt) {
-    const w = window.innerWidth, h = window.innerHeight, hy = horizonY();
-    fx.clearRect(0, 0, w, h);
+  function setupVessel(key) {
+    curKey = key;
+    const im = vesselImgs[key];
+    if (!im || !im.complete || !im.naturalWidth) return;
+    workW = im.naturalWidth; workH = im.naturalHeight;
+    workCanvas = document.createElement('canvas');
+    workCanvas.width = workW; workCanvas.height = workH;
+    glowCanvas = document.createElement('canvas');
+    glowCanvas.width = workW; glowCanvas.height = workH;
+    const wctx = workCanvas.getContext('2d');
+    wctx.clearRect(0, 0, workW, workH);
+    wctx.drawImage(im, 0, 0);
+    workAlphaData = wctx.getImageData(0, 0, workW, workH).data;
+    shards = []; pendingEdges = []; allGoldEdges = [];
+    fractureCount = 0; goldHeat = 0; mode = 'intact';
+    dust = []; sparkles = [];
+    mendRow.classList.add('hidden');
+    canvas.classList.remove('brush');
+    vBtns.forEach(b => b.classList.toggle('active', b.dataset.v === key));
+    if (!hasBrokenOnce) whisper.classList.remove('hidden');
+    updateLabels();
+  }
 
-    // Fallback backdrop if WebGL unavailable
-    if (!state.webglOk) {
-      const g = fx.createLinearGradient(0, 0, 0, h);
-      g.addColorStop(0, '#101d42'); g.addColorStop(0.56, '#ff9848'); g.addColorStop(0.58, '#0b182c'); g.addColorStop(1, '#03060c');
-      fx.fillStyle = g; fx.fillRect(0, 0, w, h);
-    }
-
-    // ── Soaring distant birds during calm Dawn / Day / Sunset ──
-    const birdVis = Math.max(0, 1 - state.storm * 1.4) * Math.max(0, (state.sunY + 0.04) * 5.0) * (1 - state.eclipse * 0.8);
-    if (birdVis > 0.04) {
-      fx.save();
-      fx.globalAlpha = Math.min(0.65, birdVis * 0.65);
-      fx.strokeStyle = state.sunY < 0.2 ? '#1a0e12' : '#1b2638';
-      fx.lineCap = 'round';
-      state.birds.forEach(b => {
-        b.x += b.speed * dt;
-        if (b.x > 1.18) { b.x = -0.18; b.y = 0.14 + Math.random() * 0.24; }
-        const bx = b.x * w;
-        const by = b.y * hy + Math.sin(state.t * 0.8 + b.drift) * 6;
-        const flap = Math.sin(state.t * 6.4 + b.phase) * 4.5 * b.scale;
-        const span = 8.5 * b.scale;
-        fx.lineWidth = 1.4 * b.scale;
-        fx.beginPath();
-        fx.moveTo(bx - span, by - flap);
-        fx.quadraticCurveTo(bx - span * 0.45, by - 3 * b.scale, bx, by);
-        fx.quadraticCurveTo(bx + span * 0.45, by - 3 * b.scale, bx + span, by - flap);
-        fx.stroke();
-      });
-      fx.restore();
-    }
-
-    // ── Subtle Sun Drag Ring when hovering near Sun (or gently pulsing at opening!) ──
-    const [sunSx, sunSy] = sunToScreen(state.sunX, state.sunY);
-    const introGlow = !state.interacted ? (0.48 + 0.35 * Math.sin(state.t * 2.8)) : 0;
-    const ringAlpha = state.sunY > -0.06 ? Math.max(introGlow * 0.72, state.hoverSun || state.draggingSun ? 0.8 : 0) : 0;
-    if (ringAlpha > 0.04 && state.storm < 0.7) {
-      fx.save();
-      fx.strokeStyle = `rgba(255,244,218,${ringAlpha.toFixed(3)})`;
-      fx.lineWidth = 1.35;
-      fx.setLineDash([4, 6]);
-      fx.beginPath(); fx.arc(sunSx, sunSy, Math.min(w, h) * 0.068, 0, Math.PI * 2); fx.stroke();
-      fx.setLineDash([]);
-      fx.restore();
-    }
-
-    // ── Sleek Linear Shooting Stars / Meteors + Mirrored Ocean Reflection ──
-    for (let i = state.meteors.length - 1; i >= 0; i--) {
-      const m = state.meteors[i];
-      m.age += dt;
-      if (m.age >= m.max) { state.meteors.splice(i, 1); continue; }
-      m.x += m.vx * dt; m.y += m.vy * dt;
-      const op = Math.sin((m.age / m.max) * Math.PI);
-      const speed = Math.hypot(m.vx, m.vy) || 1;
-      const tailLen = Math.min(180, speed * 0.24);
-      const tx = m.x - (m.vx / speed) * tailLen;
-      const ty = m.y - (m.vy / speed) * tailLen;
-
-      fx.save();
-      const grad = fx.createLinearGradient(tx, ty, m.x, m.y);
-      grad.addColorStop(0, 'rgba(255, 240, 200, 0)');
-      grad.addColorStop(1, `rgba(255, 250, 228, ${(op * 0.96).toFixed(3)})`);
-      fx.strokeStyle = grad;
-      fx.lineWidth = 2.4;
-      fx.lineCap = 'round';
-      fx.beginPath(); fx.moveTo(tx, ty); fx.lineTo(m.x, m.y); fx.stroke();
-
-      // Subtle blurred reflection across ocean surface if meteor stays above horizon
-      if (m.y < hy) {
-        const ry1 = hy + (hy - Math.min(ty, hy)) * 0.42;
-        const ry2 = hy + (hy - m.y) * 0.42;
-        const rGrad = fx.createLinearGradient(tx, ry1, m.x, ry2);
-        rGrad.addColorStop(0, 'rgba(255, 225, 168, 0)');
-        rGrad.addColorStop(1, `rgba(255, 225, 168, ${(op * 0.28).toFixed(3)})`);
-        fx.strokeStyle = rGrad;
-        fx.lineWidth = 3.0;
-        fx.beginPath(); fx.moveTo(tx, ry1); fx.lineTo(m.x, ry2); fx.stroke();
-      }
-      fx.fillStyle = `rgba(255,255,244,${op})`;
-      fx.beginPath(); fx.arc(m.x, m.y, 2.6, 0, Math.PI * 2); fx.fill();
-      fx.restore();
-    }
-
-    // ── Forked Branching Lightning Bolts ──
-    for (let i = state.bolts.length - 1; i >= 0; i--) {
-      const b = state.bolts[i];
-      b.life -= dt;
-      if (b.life <= 0) { state.bolts.splice(i, 1); continue; }
-      const op = Math.pow(b.life / b.max, 0.7);
-      fx.save();
-      fx.lineCap = 'round';
-      // Wide electric glow
-      fx.strokeStyle = `rgba(145, 198, 255, ${(op * 0.55).toFixed(3)})`;
-      fx.lineWidth = 9;
-      fx.beginPath();
-      b.segs.forEach(s => { fx.moveTo(s[0], s[1]); fx.lineTo(s[2], s[3]); });
-      fx.stroke();
-      // Razor white core
-      fx.strokeStyle = `rgba(250, 253, 255, ${op.toFixed(3)})`;
-      fx.lineWidth = 2.2;
-      fx.beginPath();
-      b.segs.forEach(s => { fx.moveTo(s[0], s[1]); fx.lineTo(s[2], s[3]); });
-      fx.stroke();
-      fx.restore();
-    }
-
-    // ── Slanted Wind-Driven Rain in Storm! ──
-    if (state.storm > 0.05) {
-      fx.save();
-      fx.strokeStyle = `rgba(205, 228, 255, ${(state.storm * 0.42).toFixed(3)})`;
-      fx.lineWidth = 1.05;
-      fx.beginPath();
-      state.drops.forEach(d => {
-        d.x += dt * 0.14;
-        d.y += dt * d.spd;
-        if (d.y > 1.05 || d.x > 1.05) {
-          d.y = -0.05 - Math.random() * 0.1;
-          d.x = Math.random() * 1.1 - 0.1;
-        }
-        const px = d.x * w, py = d.y * h;
-        fx.moveTo(px, py);
-        fx.lineTo(px + d.len * 0.18, py + d.len);
-      });
-      fx.stroke();
-      fx.restore();
-    }
+  function isOpaqueAt(lx, ly) {
+    if (!workAlphaData) return false;
+    const ix = Math.floor(lx), iy = Math.floor(ly);
+    if (ix < 0 || iy < 0 || ix >= workW || iy >= workH) return false;
+    return workAlphaData[(iy * workW + ix) * 4 + 3] > 28;
   }
 
   /* ───────────────────────────────────────────────────────────────────────────
-   * 6. MOODS, 30-SECOND CINEMATIC TOUR, & INTERACTION
+   * 5. SHATTER ENGINE: Exact Voronoi Cutout → 3D-Beveled Rigid-Body Shards!
    * ─────────────────────────────────────────────────────────────────────────── */
-  function setMood(name, fromTour = false) {
-    const m = MOODS[name];
-    if (!m) return;
-    state.mood = name;
-    state.tSunX = m.sunX; state.tSunY = m.sunY;
-    state.tAurora = m.aurora; state.tStorm = m.storm; state.tEclipse = m.eclipse;
-    if (name === 'eclipse') state.eclipsePhase = -0.075; // starts at dramatic diamond-ring kiss → glides into full totality!
-    if (name === 'storm') {
-      state.ripples.forEach(r => { r.age = 99; r.amp = 0; });
-      setTimeout(() => { if (state.mood === 'storm') spawnLightning(0.12); }, 350);
+  function shatterAt(screenX, screenY) {
+    if (mode !== 'intact' || !workCanvas) return;
+    const L = getLayout();
+    const spec = VESSELS[curKey];
+    const lx = ((screenX - L.vx) / L.vw) * workW;
+    const ly = ((screenY - L.vy) / L.vh) * workH;
+    const hx = Math.max(workW * 0.14, Math.min(workW * 0.86, lx));
+    const hy = Math.max(workH * 0.14, Math.min(workH * 0.86, ly));
+    hitPt = { x: hx, y: hy };
+
+    const cellCount = fractureCount === 0 ? 32 : Math.min(44, 30 + fractureCount * 4);
+    const cells = generateVoronoiCells(workW, workH, hx, hy, cellCount);
+    const scX = L.vw / workW, scY = L.vh / workH;
+
+    shards = [];
+    pendingEdges = [];
+    const seenEdges = new Set();
+
+    cells.forEach((cell, idx) => {
+      let minX = workW, minY = workH, maxX = 0, maxY = 0;
+      cell.poly.forEach(([px, py]) => {
+        if (px < minX) minX = px; if (py < minY) minY = py;
+        if (px > maxX) maxX = px; if (py > maxY) maxY = py;
+      });
+      minX = Math.max(0, Math.floor(minX) - 1);
+      minY = Math.max(0, Math.floor(minY) - 1);
+      maxX = Math.min(workW, Math.ceil(maxX) + 1);
+      maxY = Math.min(workH, Math.ceil(maxY) + 1);
+      const cw = maxX - minX, ch = maxY - minY;
+      if (cw < 4 || ch < 4) return;
+
+      let opq = 0;
+      const step = Math.max(2, Math.floor(Math.min(cw, ch) / 7));
+      for (let y = minY; y < maxY; y += step) {
+        for (let x = minX; x < maxX; x += step) {
+          if (workAlphaData[(y * workW + x) * 4 + 3] > 32) opq++;
+        }
+      }
+      if (opq < 3) return;
+
+      const sc = document.createElement('canvas');
+      sc.width = cw; sc.height = ch;
+      const sctx = sc.getContext('2d');
+      sctx.beginPath();
+      cell.poly.forEach(([px, py], k) => {
+        if (k === 0) sctx.moveTo(px - minX, py - minY);
+        else sctx.lineTo(px - minX, py - minY);
+      });
+      sctx.closePath();
+      sctx.clip();
+      sctx.drawImage(workCanvas, minX, minY, cw, ch, 0, 0, cw, ch);
+
+      const localPoly = cell.poly.map(([px, py]) => [px - cell.cx, py - cell.cy]);
+      for (let k = 0; k < cell.poly.length; k++) {
+        const a = cell.poly[k], b = cell.poly[(k + 1) % cell.poly.length];
+        const mx = (a[0] + b[0]) * 0.5, my = (a[1] + b[1]) * 0.5;
+        if (mx < 2 || my < 2 || mx > workW - 2 || my > workH - 2) continue;
+        if (!isOpaqueAt(mx, my) && !isOpaqueAt(a[0], a[1]) && !isOpaqueAt(b[0], b[1])) continue;
+        const keyA = `${Math.round(a[0]/3)},${Math.round(a[1]/3)}`;
+        const keyB = `${Math.round(b[0]/3)},${Math.round(b[1]/3)}`;
+        const ek = keyA < keyB ? `${keyA}|${keyB}` : `${keyB}|${keyA}`;
+        if (!seenEdges.has(ek)) {
+          seenEdges.add(ek);
+          pendingEdges.push([a[0], a[1], b[0], b[1]]);
+        }
+      }
+
+      const homeX = L.vx + cell.cx * scX;
+      const homeY = L.vy + cell.cy * scY;
+      const dx = cell.cx - hx, dy = cell.cy - hy;
+      const dist = Math.hypot(dx, dy) + 18;
+      const force = Math.max(0.28, 1 - dist / (workW * 1.1));
+      const nx = dx / dist, ny = dy / dist;
+      const speed = (220 + Math.random() * 290) * force + 95;
+
+      // Keep every shard cleanly on the flat top plane of the basalt plinth!
+      const floorOffset = -18 + Math.random() * 24;
+      const halfDrop = Math.min(26, Math.max(8, (maxY - cell.cy) * scY * 0.35));
+
+      shards.push({
+        img: sc, cw, ch,
+        offX: minX - cell.cx, offY: minY - cell.cy,
+        localPoly,
+        homeX, homeY,
+        x: homeX, y: homeY,
+        zFloor: L.shelfY + floorOffset - halfDrop * 0.38,
+        vx: nx * speed + (Math.random() - 0.5) * 140,
+        vy: ny * speed * 0.72 - (120 + Math.random() * 170) * force,
+        rot: 0,
+        vrot: (Math.random() - 0.5) * (6.0 + force * 8.5),
+        scale: 1,
+        area: cell.area / (workW * workH),
+        state: 'free',
+        delay: idx * 0.015,
+        bounces: 0,
+        goldFlash: 0,
+        retStart: null,
+        retProg: 0
+      });
+    });
+
+    const ixS = L.vx + hx * scX, iyS = L.vy + hy * scY;
+    for (let i = 0; i < 42; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = 50 + Math.random() * 280;
+      dust.push({
+        x: ixS, y: iyS,
+        vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 45,
+        r: 2 + Math.random() * 7,
+        life: 0.7 + Math.random() * 0.9, max: 1.6,
+        col: spec.dustCol
+      });
     }
-    if (name === 'aurora') setTimeout(() => { if (state.mood === 'aurora') spawnMeteor(); }, 500);
-    moodBtns.forEach(b => b.classList.toggle('active', b.dataset.mood === name));
-    subText.textContent = m.sub;
-    clockTxt.textContent = m.time;
-    if (!fromTour && state.tour) stopTour();
+
+    hasBrokenOnce = true;
+    whisper.classList.add('hidden');
+    fractureCount += 1;
+    mode = 'hitstop';
+    hitStopT = 0.055;
+    shake = 1.0;
+    playShatterSound(spec);
+    updateLabels();
   }
 
-  function startTour() {
-    state.tour = true; state.tourT = 0; state.tourStage = -1;
-    tourBtn.classList.add('active'); tourLbl.textContent = 'Stop';
-    tourIcon.innerHTML = '<rect x="3.5" y="3.5" width="9" height="9" rx="1"/>';
-    markInteracted();
-  }
-  function stopTour() {
-    state.tour = false;
-    tourBtn.classList.remove('active'); tourLbl.textContent = 'Play';
-    tourIcon.innerHTML = '<path d="M4 2.8v10.4L13 8z"/>';
-    tourFill.style.width = '0%';
+  /* ───────────────────────────────────────────────────────────────────────────
+   * 6. MOLTEN 24K GOLD RESTORATION (Ballet Reversal + Magnetic Brush!)
+   * ─────────────────────────────────────────────────────────────────────────── */
+  function startMendAll() {
+    if (mode !== 'shattered') return;
+    mode = 'mending';
+    chimeIdx = 0;
+    const order = [...shards].sort((a, b) => b.homeY - a.homeY);
+    order.forEach((s, i) => {
+      if (s.state === 'home') return;
+      s.state = 'returning';
+      s.delay = i * 0.022;
+      s.retProg = 0;
+      s.retStart = { x: s.x, y: s.y, rot: s.rot };
+    });
+    canvas.classList.remove('brush');
+    mendRow.classList.add('hidden');
+    updateLabels();
   }
 
-  function updateTour(dt) {
-    if (!state.tour) return;
-    const DUR = 30.0;
-    state.tourT += dt;
-    if (state.tourT >= DUR) state.tourT -= DUR;
-    tourFill.style.width = `${(state.tourT / DUR) * 100}%`;
-    const t = state.tourT;
-    let st = 0;
-    if (t < 6.0) st = 0;       // Sunset
-    else if (t < 13.0) st = 1; // Eclipse totality sweep!
-    else if (t < 21.0) st = 2; // Aurora + meteors + bio ripples
-    else if (t < 27.0) st = 3; // Storm + lightning
-    else st = 4;               // Dawn sunrise
-
-    if (st !== state.tourStage) {
-      state.tourStage = st;
-      setMood(['sunset','eclipse','aurora','storm','dawn'][st], true);
-      if (st === 2) addRipple(-0.3, 4.5, 1.3);
-    }
-    if (st === 2 && state.t > state.nextMeteor) {
-      spawnMeteor();
-      addRipple((Math.random() - 0.5) * 4, 3.8 + Math.random() * 5, 1.1);
-      state.nextMeteor = state.t + 2.6;
-    }
-    if (st === 3 && state.t > state.nextStormBolt) {
-      spawnLightning();
-      state.nextStormBolt = state.t + 2.1;
+  function pullShardHome(s) {
+    if (s.state !== 'free') return;
+    s.state = 'returning';
+    s.delay = 0;
+    s.retProg = 0;
+    s.retStart = { x: s.x, y: s.y, rot: s.rot };
+    playGoldChime(chimeIdx++, 0.065);
+    for (let k = 0; k < 6; k++) {
+      sparkles.push({
+        x: s.x + (Math.random() - 0.5) * 20, y: s.y + (Math.random() - 0.5) * 20,
+        vx: (Math.random() - 0.5) * 70, vy: -25 - Math.random() * 55,
+        life: 0.65, max: 0.65, r: 1.5 + Math.random() * 2.2
+      });
     }
   }
 
-  moodBtns.forEach(b => b.addEventListener('click', () => { markInteracted(); setMood(b.dataset.mood); }));
-  tourBtn.addEventListener('click', () => state.tour ? stopTour() : startTour());
-  soundBtn.addEventListener('click', () => { markInteracted(); toggleSound(); });
-  shareBtn.addEventListener('click', async () => {
-    const url = 'https://bigal1486.github.io/helium-optics/';
-    const snippet = `<iframe src="${url}" title="Horizon" style="width:100%;aspect-ratio:16/9;min-height:420px;border:0;border-radius:14px;background:#04070f;" loading="lazy" allowfullscreen></iframe>`;
-    try { await navigator.clipboard.writeText(snippet); showToast('Copied iframe embed snippet!'); }
-    catch (_) { showToast('Share URL: bigal1486.github.io/helium-optics'); }
-  });
+  function finishRestoration() {
+    // Permanently bake organic jagged hammered 24k GOLD seams strictly inside vessel silhouette!
+    const wctx = workCanvas.getContext('2d');
+    wctx.save();
+    wctx.globalCompositeOperation = 'source-atop';
+    wctx.lineCap = 'round';
+    wctx.lineJoin = 'round';
 
-  function updateClockFromSun() {
-    const h = 6 + Math.max(0, Math.min(1, (state.sunY + 0.25) / 0.85)) * 12;
-    const hr24 = state.sunY < 0 ? (22 + Math.round((state.sunY + 0.25) * 4)) % 24 : Math.round(h);
-    const hr12 = hr24 % 12 || 12;
-    const ampm = hr24 >= 12 ? 'PM' : 'AM';
-    clockTxt.textContent = `${hr12}:${state.sunY < 0 ? '36' : '15'} ${ampm}`;
+    pendingEdges.forEach(([x1, y1, x2, y2]) => {
+      // Recessed lacquer shadow trench
+      wctx.strokeStyle = 'rgba(24, 13, 3, 0.78)';
+      wctx.lineWidth = 6.8;
+      wctx.beginPath(); traceCrack(wctx, x1, y1, x2, y2); wctx.stroke();
+      // Burnished antique 24k gold body
+      wctx.strokeStyle = '#c99026';
+      wctx.lineWidth = 4.2;
+      wctx.beginPath(); traceCrack(wctx, x1, y1, x2, y2); wctx.stroke();
+      // Bright hammered highlight spine
+      wctx.strokeStyle = '#fce082';
+      wctx.lineWidth = 1.9;
+      wctx.beginPath(); traceCrack(wctx, x1 - 0.5, y1 - 0.5, x2 - 0.5, y2 - 0.5); wctx.stroke();
+      allGoldEdges.push([x1, y1, x2, y2]);
+    });
+    wctx.restore();
+
+    pendingEdges = [];
+    shards = [];
+    goldHeat = 1.0;
+    mode = 'intact';
+    canvas.classList.remove('brush');
+    mendRow.classList.add('hidden');
+    playGoldChime(7, 0.13);
+    setTimeout(() => playGoldChime(5, 0.09), 110);
+    setTimeout(() => playGoldChime(2, 0.08), 220);
+    updateLabels();
   }
 
-  fxCanvas.addEventListener('pointerdown', e => {
-    markInteracted();
-    if (state.tour) stopTour();
-    state.downX = state.lastX = e.clientX;
-    state.downY = state.lastY = e.clientY;
-    state.downTime = performance.now();
-    fxCanvas.setPointerCapture(e.pointerId);
+  /* ───────────────────────────────────────────────────────────────────────────
+   * 7. MAIN RENDER LOOP (Gallery lighting, silhouette-clipped gold glints!)
+   * ─────────────────────────────────────────────────────────────────────────── */
+  let lastTs = performance.now();
+  function loop(ts) {
+    requestAnimationFrame(loop);
+    const dt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
+    lastTs = ts;
+    t += dt;
 
-    const [sx, sy] = sunToScreen(state.sunX, state.sunY);
-    const hy = horizonY();
-    if (Math.hypot(e.clientX - sx, e.clientY - sy) < 62 && e.clientY < hy + 30) {
-      state.draggingSun = true;
-      fxCanvas.classList.add('grabbing');
-    } else if (e.clientY >= hy - 4) {
-      state.touchingWater = true;
-      const wp = screenToWater(e.clientX, e.clientY);
-      if (wp) { addRipple(wp[0], wp[1], 1.25); playWaterChime(state.aurora > 0.3 || state.sunY < 0.0); }
+    shake *= Math.exp(-dt * 12);
+    if (goldHeat > 0) goldHeat = Math.max(0, goldHeat - dt * 0.45);
+
+    const L = getLayout();
+    const spec = VESSELS[curKey];
+    const sx = shake * Math.sin(t * 95) * 9;
+    const sy = shake * Math.cos(t * 82) * 7;
+
+    ctx.save();
+    ctx.translate(sx, sy);
+
+    if (bgLoaded) {
+      ctx.drawImage(bgImg, L.ox - 10, L.oy - 10, L.drawW + 20, L.drawH + 20);
     } else {
-      state.swipingSky = true;
+      const g = ctx.createLinearGradient(0, 0, 0, L.H);
+      g.addColorStop(0, '#161513'); g.addColorStop(0.78, '#211d19'); g.addColorStop(0.79, '#100e0d'); g.addColorStop(1, '#080707');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, L.W, L.H);
     }
-  });
 
-  fxCanvas.addEventListener('pointermove', e => {
-    const hy = horizonY();
-    const [sx, sy] = sunToScreen(state.sunX, state.sunY);
-    state.hoverSun = Math.hypot(e.clientX - sx, e.clientY - sy) < 64 && e.clientY < hy + 30;
-    fxCanvas.classList.toggle('grab-sun', state.hoverSun && !state.draggingSun);
+    // Dynamic moving museum spotlight pool following cursor subtly!
+    const lx = pointer.active ? pointer.x * L.W : L.W * 0.34;
+    const ly = pointer.active ? pointer.y * L.H : L.H * 0.28;
+    const spot = ctx.createRadialGradient(lx, ly, 10, lx, ly, Math.max(L.W, L.H) * 0.56);
+    spot.addColorStop(0, 'rgba(255, 226, 168, 0.11)');
+    spot.addColorStop(0.45, 'rgba(255, 200, 128, 0.03)');
+    spot.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = spot; ctx.fillRect(0, 0, L.W, L.H);
 
-    if (state.draggingSun) {
-      const [nsx, nsy] = screenToSun(e.clientX, e.clientY);
-      state.tSunX = state.sunX = nsx;
-      state.tSunY = state.sunY = nsy;
-      // Gently awake aurora when user drags sun below horizon!
-      if (nsy < -0.08 && state.mood !== 'storm') {
-        state.tAurora = Math.min(1, (-nsy - 0.08) * 6.5);
-        subText.textContent = 'Northern lights · Glowing tide';
-      } else if (nsy > 0.28) {
-        state.tAurora = 0; subText.textContent = 'Open sky · Clear water';
-      } else if (nsy >= -0.08) {
-        state.tAurora = 0; subText.textContent = 'Golden hour · Calm sea';
+    // Sunlit dust motes
+    ctx.save();
+    motes.forEach(m => {
+      m.x += m.vx * dt; m.y += m.vy * dt;
+      if (m.x > 1.05) m.x = -0.05;
+      if (m.y < -0.05) m.y = 1.05; if (m.y > 1.05) m.y = -0.05;
+      const mx = m.x * L.W, my = m.y * L.H;
+      const glow = 0.5 + 0.5 * Math.sin(t * 1.4 + m.ph);
+      ctx.fillStyle = `rgba(255, 232, 182, ${(m.a * glow).toFixed(3)})`;
+      ctx.beginPath(); ctx.arc(mx, my, m.r, 0, Math.PI * 2); ctx.fill();
+    });
+    ctx.restore();
+
+    const scX = L.vw / Math.max(workW, 1), scY = L.vh / Math.max(workH, 1);
+
+    // 3. Draw INTACT / HITSTOP vessel (tight grounded basalt contact shadow + masked glints!)
+    if ((mode === 'intact' || mode === 'hitstop') && workCanvas) {
+      ctx.save();
+      // Clip contact shadow & reflection strictly onto flat basalt top slab!
+      ctx.save();
+      ctx.beginPath(); ctx.rect(0, L.shelfY - 24, L.W, 42); ctx.clip();
+      const shG = ctx.createRadialGradient(L.vx + L.vw * 0.53, L.shelfY + 2, 4, L.vx + L.vw * 0.53, L.shelfY + 2, L.vw * 0.44);
+      shG.addColorStop(0, 'rgba(0,0,0,0.85)');
+      shG.addColorStop(0.55, 'rgba(0,0,0,0.42)');
+      shG.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = shG;
+      ctx.beginPath(); ctx.ellipse(L.vx + L.vw * 0.53, L.shelfY + 2, L.vw * 0.44, 11, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+
+      // Subtle glossy foot reflection in honed basalt top
+      ctx.save();
+      ctx.globalAlpha = 0.14;
+      ctx.beginPath(); ctx.rect(0, L.shelfY - 1, L.W, 20); ctx.clip();
+      ctx.translate(0, (L.shelfY - 1) * 2);
+      ctx.scale(1, -0.35);
+      ctx.drawImage(workCanvas, L.vx, L.vy, L.vw, L.vh);
+      ctx.restore();
+
+      // Vessel photo + permanently baked gold veins
+      ctx.drawImage(workCanvas, L.vx, L.vy, L.vw, L.vh);
+
+      // Silhouette-masked molten heat glow & cursor specular glint (ZERO overhang outside bowl!)
+      if (allGoldEdges.length > 0 && glowCanvas) {
+        const gctx = glowCanvas.getContext('2d');
+        gctx.clearRect(0, 0, workW, workH);
+        gctx.save();
+        gctx.globalCompositeOperation = 'source-over';
+        gctx.lineCap = 'round';
+        gctx.lineJoin = 'round';
+        allGoldEdges.forEach(([x1, y1, x2, y2]) => {
+          const sx1 = L.vx + x1 * scX, sy1 = L.vy + y1 * scY;
+          const sx2 = L.vx + x2 * scX, sy2 = L.vy + y2 * scY;
+          const mx = (sx1 + sx2) * 0.5, my = (sy1 + sy2) * 0.5;
+          const d = Math.hypot(mx - lx, my - ly);
+          const glint = Math.max(0, 1 - d / 240);
+          if (goldHeat > 0.01) {
+            gctx.strokeStyle = `rgba(255, 162, 42, ${(goldHeat * 0.72).toFixed(3)})`;
+            gctx.lineWidth = 9.0;
+            gctx.beginPath(); traceCrack(gctx, x1, y1, x2, y2); gctx.stroke();
+            gctx.strokeStyle = `rgba(255, 248, 210, ${(goldHeat * 0.94).toFixed(3)})`;
+            gctx.lineWidth = 2.6;
+            gctx.beginPath(); traceCrack(gctx, x1, y1, x2, y2); gctx.stroke();
+          }
+          if (glint > 0.04) {
+            gctx.strokeStyle = `rgba(255, 232, 150, ${(glint * glint * 0.85).toFixed(3)})`;
+            gctx.lineWidth = 2.6;
+            gctx.beginPath(); traceCrack(gctx, x1, y1, x2, y2); gctx.stroke();
+          }
+        });
+        gctx.globalCompositeOperation = 'destination-in';
+        gctx.drawImage(workCanvas, 0, 0);
+        gctx.restore();
+
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.drawImage(glowCanvas, L.vx, L.vy, L.vw, L.vh);
+        ctx.restore();
       }
-      updateClockFromSun();
-    } else if (state.touchingWater) {
-      const now = performance.now();
-      if (now - state.lastWaterStamp > 110) {
-        state.lastWaterStamp = now;
-        const wp = screenToWater(e.clientX, e.clientY);
-        if (wp) { addRipple(wp[0], wp[1], 0.95); playWaterChime(state.aurora > 0.3 || state.sunY < 0.0); }
-      }
-    }
-    state.lastX = e.clientX; state.lastY = e.clientY;
-  });
 
-  fxCanvas.addEventListener('pointerup', e => {
-    const dt = performance.now() - state.downTime;
-    const dx = e.clientX - state.downX, dy = e.clientY - state.downY;
-    const dist = Math.hypot(dx, dy);
-    if (state.swipingSky) {
-      if (state.storm > 0.45) spawnLightning((e.clientX - window.innerWidth * 0.5) / Math.min(window.innerWidth, window.innerHeight));
-      else if (dist > 28) spawnMeteor(state.downX, state.downY, dx * 5.2, Math.max(40, dy * 3.8));
-      else if (dt < 260) spawnMeteor(e.clientX, e.clientY);
+      // Silhouette-masked hit-stop blazing fracture preview lines!
+      if (mode === 'hitstop') {
+        hitStopT -= dt;
+        if (glowCanvas) {
+          const gctx = glowCanvas.getContext('2d');
+          gctx.clearRect(0, 0, workW, workH);
+          gctx.save();
+          gctx.lineCap = 'round';
+          gctx.strokeStyle = 'rgba(255, 240, 200, 0.95)';
+          gctx.lineWidth = 2.4;
+          pendingEdges.forEach(([x1, y1, x2, y2]) => {
+            gctx.beginPath(); traceCrack(gctx, x1, y1, x2, y2); gctx.stroke();
+          });
+          gctx.globalCompositeOperation = 'destination-in';
+          gctx.drawImage(workCanvas, 0, 0);
+          gctx.restore();
+          ctx.drawImage(glowCanvas, L.vx, L.vy, L.vw, L.vh);
+        }
+        const ixS = L.vx + hitPt.x * scX, iyS = L.vy + hitPt.y * scY;
+        const fg = ctx.createRadialGradient(ixS, iyS, 2, ixS, iyS, 140);
+        fg.addColorStop(0, 'rgba(255,250,235,0.85)');
+        fg.addColorStop(0.35, 'rgba(255,212,130,0.28)');
+        fg.addColorStop(1, 'rgba(255,200,100,0)');
+        ctx.fillStyle = fg; ctx.beginPath(); ctx.arc(ixS, iyS, 140, 0, Math.PI * 2); ctx.fill();
+        if (hitStopT <= 0) {
+          mode = 'shattered';
+          mendRow.classList.remove('hidden');
+          canvas.classList.add('brush');
+          updateLabels();
+        }
+      }
+      ctx.restore();
     }
-    state.draggingSun = false; state.touchingWater = false; state.swipingSky = false;
-    fxCanvas.classList.remove('grabbing');
+
+    // 4. Physics & Render of 3D-extruded ceramic shards!
+    if (mode === 'shattered' || mode === 'mending') {
+      const GRAV = 1620;
+      let allHome = true;
+
+      shards.forEach(s => {
+        if (s.state === 'free') {
+          allHome = false;
+          s.vy += GRAV * dt;
+          s.x += s.vx * dt;
+          s.y += s.vy * dt;
+          s.rot += s.vrot * dt;
+          s.vx *= Math.pow(0.84, dt);
+          s.vrot *= Math.pow(0.52, dt);
+
+          if (s.y > s.zFloor) {
+            s.y = s.zFloor;
+            if (Math.abs(s.vy) > 65) {
+              playShardClink(spec, Math.abs(s.vy) / 140, s.area);
+              s.vy = -s.vy * (0.24 + Math.random() * 0.14);
+              s.vx *= 0.60;
+              s.vrot *= 0.48;
+              s.bounces++;
+            } else {
+              s.vy = 0;
+              s.vx *= Math.pow(0.06, dt);
+              s.vrot *= Math.pow(0.03, dt);
+            }
+          }
+          if (s.x < 42) { s.x = 42; s.vx = Math.abs(s.vx) * 0.42; }
+          if (s.x > L.W - 42) { s.x = L.W - 42; s.vx = -Math.abs(s.vx) * 0.42; }
+
+          if (pointer.active && mode === 'shattered' && pointer.down) {
+            const d = Math.hypot(s.x - pointer.x * L.W, s.y - pointer.y * L.H);
+            if (d < 92) pullShardHome(s);
+          }
+        } else if (s.state === 'returning') {
+          allHome = false;
+          if (s.delay > 0) { s.delay -= dt; return; }
+          s.retProg = Math.min(1, s.retProg + dt * 1.45);
+          const e = 1 - Math.pow(1 - s.retProg, 3);
+          const arc = Math.sin(s.retProg * Math.PI) * -55;
+          s.x = s.retStart.x + (s.homeX - s.retStart.x) * e;
+          s.y = s.retStart.y + (s.homeY - s.retStart.y) * e + arc;
+          s.rot = s.retStart.rot * (1 - e);
+          if (Math.random() < 0.25) {
+            sparkles.push({
+              x: s.x + (Math.random() - 0.5) * 18, y: s.y + (Math.random() - 0.5) * 18,
+              vx: (Math.random() - 0.5) * 28, vy: -18 - Math.random() * 25,
+              life: 0.45, max: 0.45, r: 1.2 + Math.random() * 1.8
+            });
+          }
+          if (s.retProg >= 1) {
+            s.state = 'home'; s.x = s.homeX; s.y = s.homeY; s.rot = 0; s.goldFlash = 1.0;
+            const nowMs = performance.now();
+            if (nowMs - lastMendChime > 65) {
+              lastMendChime = nowMs;
+              playGoldChime(chimeIdx++, 0.065);
+            }
+            updateLabels();
+          }
+        }
+        if (s.goldFlash > 0) s.goldFlash = Math.max(0, s.goldFlash - dt * 2.2);
+      });
+
+      // Draw plinth shadows under all scattered shards
+      ctx.save();
+      shards.forEach(s => {
+        const hAbove = Math.max(0, s.zFloor - s.y);
+        const sa = Math.max(0.08, 0.52 - hAbove / 500);
+        const rw = Math.max(12, s.cw * scX * 0.45);
+        ctx.fillStyle = `rgba(0,0,0,${sa.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.ellipse(s.x + 8, s.zFloor + 12, rw, 6 + hAbove * 0.02, 0, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.restore();
+
+      // Draw each shard with extruded unglazed bisque ceramic thickness edge!
+      shards.sort((a, b) => (a.state === 'home' ? -1 : b.state === 'home' ? 1 : a.zFloor - b.zFloor));
+      shards.forEach(s => {
+        ctx.save();
+        ctx.translate(s.x, s.y);
+        ctx.rotate(s.rot);
+        ctx.scale(scX, scY);
+
+        // Extruded ceramic bisque thickness bevel along broken edges (makes shards look SOLID!)
+        if (s.state !== 'home') {
+          ctx.fillStyle = spec.edgeCol;
+          ctx.beginPath();
+          s.localPoly.forEach(([px, py], k) => {
+            if (k === 0) ctx.moveTo(px + 3.8, py + 4.8);
+            else ctx.lineTo(px + 3.8, py + 4.8);
+          });
+          ctx.closePath(); ctx.fill();
+        }
+
+        // Photo texture shard
+        ctx.drawImage(s.img, s.offX, s.offY, s.cw, s.ch);
+
+        // Molten gold rim glow as shard flies home & snaps in!
+        if (s.state === 'returning' || s.goldFlash > 0.01) {
+          const glow = s.state === 'returning' ? 0.62 : s.goldFlash * 0.85;
+          ctx.strokeStyle = `rgba(255, 214, 102, ${glow.toFixed(3)})`;
+          ctx.lineWidth = 3.2;
+          ctx.beginPath();
+          s.localPoly.forEach(([px, py], k) => {
+            if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+          });
+          ctx.closePath(); ctx.stroke();
+        }
+        ctx.restore();
+      });
+
+      // Soft molten-gold magnetic aura when sweeping brush over scattered shards
+      if (mode === 'shattered' && pointer.active) {
+        const px = pointer.x * L.W, py = pointer.y * L.H;
+        const r = pointer.down ? 92 : 34;
+        const bg = ctx.createRadialGradient(px, py, 2, px, py, r);
+        bg.addColorStop(0, pointer.down ? 'rgba(255,224,120,0.48)' : 'rgba(255,214,108,0.22)');
+        bg.addColorStop(1, 'rgba(255,190,60,0)');
+        ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = 'rgba(255,228,145,0.85)'; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.arc(px, py, pointer.down ? 12 : 7, 0, Math.PI * 2); ctx.stroke();
+      }
+
+      if (allHome && shards.length > 0) finishRestoration();
+    }
+
+    // 5. Ceramic dust burst + floating gold sparkles!
+    for (let i = dust.length - 1; i >= 0; i--) {
+      const p = dust[i];
+      p.life -= dt;
+      if (p.life <= 0) { dust.splice(i, 1); continue; }
+      p.vy += 120 * dt; p.vx *= Math.pow(0.25, dt);
+      p.x += p.vx * dt; p.y += p.vy * dt; p.r += dt * 9;
+      ctx.fillStyle = p.col;
+      ctx.globalAlpha = (p.life / p.max) * 0.42;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    for (let i = sparkles.length - 1; i >= 0; i--) {
+      const sp = sparkles[i];
+      sp.life -= dt;
+      if (sp.life <= 0) { sparkles.splice(i, 1); continue; }
+      sp.x += sp.vx * dt; sp.y += sp.vy * dt;
+      const a = sp.life / sp.max;
+      ctx.fillStyle = `rgba(255, 224, 128, ${a.toFixed(3)})`;
+      ctx.beginPath(); ctx.arc(sp.x, sp.y, sp.r * a, 0, Math.PI * 2); ctx.fill();
+    }
+
+    ctx.restore();
+  }
+  requestAnimationFrame(loop);
+
+  /* ───────────────────────────────────────────────────────────────────────────
+   * 8. EVENTS & MUSEUM POSTER PNG EXPORT
+   * ─────────────────────────────────────────────────────────────────────────── */
+  canvas.addEventListener('pointerdown', e => {
+    pointer.active = true; pointer.down = true;
+    pointer.x = e.clientX / window.innerWidth;
+    pointer.y = e.clientY / window.innerHeight;
+    if (mode === 'intact') {
+      const L = getLayout();
+      const lx = ((e.clientX - L.vx) / L.vw) * workW;
+      const ly = ((e.clientY - L.vy) / L.vh) * workH;
+      if (isOpaqueAt(lx, ly) || Math.hypot(e.clientX - L.W * 0.5, e.clientY - (L.vy + L.vh * 0.5)) < L.vw * 0.58) {
+        shatterAt(e.clientX, e.clientY);
+      }
+    } else if (mode === 'shattered') {
+      shards.forEach(s => {
+        if (Math.hypot(s.x - e.clientX, s.y - e.clientY) < 92) pullShardHome(s);
+      });
+    }
   });
-  fxCanvas.addEventListener('pointercancel', () => {
-    state.draggingSun = false; state.touchingWater = false; state.swipingSky = false;
-    fxCanvas.classList.remove('grabbing');
+  window.addEventListener('pointermove', e => {
+    pointer.active = true;
+    pointer.x = e.clientX / window.innerWidth;
+    pointer.y = e.clientY / window.innerHeight;
+  });
+  window.addEventListener('pointerup', () => { pointer.down = false; });
+
+  mendBtn.addEventListener('click', startMendAll);
+  soundBtn.addEventListener('click', () => toggleAudio());
+  freshBtn.addEventListener('click', () => { setupVessel(curKey); showToast(`Fresh ${VESSELS[curKey].name}`); });
+  vBtns.forEach(b => b.addEventListener('click', () => {
+    const k = b.dataset.v;
+    if (vesselImgs[k] && vesselImgs[k].complete) setupVessel(k);
+    else { curKey = k; }
+  }));
+
+  saveBtn.addEventListener('click', () => {
+    const L = getLayout();
+    const out = document.createElement('canvas');
+    out.width = 1200; out.height = 1200;
+    const octx = out.getContext('2d');
+    if (bgLoaded) {
+      const sc = Math.max(1200 / bgImg.naturalWidth, 1200 / bgImg.naturalHeight);
+      const dw = bgImg.naturalWidth * sc, dh = bgImg.naturalHeight * sc;
+      octx.drawImage(bgImg, (1200 - dw) * 0.5, 1200 - dh, dw, dh);
+    } else {
+      octx.fillStyle = '#0e0d0b'; octx.fillRect(0, 0, 1200, 1200);
+    }
+    const shelfY = 1200 * 0.772;
+    if (workCanvas) {
+      const spec = VESSELS[curKey];
+      const vh = 1200 * spec.heightFrac * 1.04;
+      const vw = vh * (workW / workH);
+      const vx = 600 - vw * 0.5, vy = shelfY - vh + 10;
+      const sg = octx.createRadialGradient(600 + vw * 0.1, shelfY + 6, 10, 600 + vw * 0.1, shelfY + 6, vw * 0.72);
+      sg.addColorStop(0, 'rgba(0,0,0,0.75)'); sg.addColorStop(1, 'rgba(0,0,0,0)');
+      octx.fillStyle = sg; octx.beginPath(); octx.ellipse(600 + vw * 0.1, shelfY + 6, vw * 0.68, 34, 0, 0, Math.PI * 2); octx.fill();
+      octx.drawImage(workCanvas, vx, vy, vw, vh);
+    }
+    octx.fillStyle = 'rgba(244,234,210,0.92)';
+    octx.font = '400 38px Georgia, serif';
+    octx.textAlign = 'center';
+    octx.fillText('Kintsugi', 600, 1045);
+    octx.fillStyle = 'rgba(244,232,202,0.68)';
+    octx.font = '500 18px ui-monospace, Menlo, monospace';
+    octx.fillText(`${VESSELS[curKey].name.toUpperCase()}  ·  ${fractureCount} ${fractureCount === 1 ? 'SCAR' : 'SCARS'}  ·  ${allGoldEdges.length} GOLD SEAMS`, 600, 1084);
+    const a = document.createElement('a');
+    a.download = `kintsugi-${curKey}-${fractureCount}-scars.png`;
+    a.href = out.toDataURL('image/png');
+    a.click();
+    showToast('Downloaded museum poster PNG!');
   });
 
   window.addEventListener('keydown', e => {
-    const map = { '1':'dawn','2':'noon','3':'sunset','4':'aurora','5':'storm','6':'eclipse' };
-    if (map[e.key]) { markInteracted(); setMood(map[e.key]); }
-    else if (e.code === 'Space') {
-      e.preventDefault(); markInteracted();
-      if (state.storm > 0.4) spawnLightning();
-      else spawnMeteor();
-    } else if (e.key === 'm' || e.key === 'M') toggleSound();
-    else if (e.key === 't' || e.key === 'T') state.tour ? stopTour() : startTour();
-  });
-
-  window.addEventListener('resize', resize);
-
-  /* ───────────────────────────────────────────────────────────────────────────
-   * 7. MAIN LOOP (with dynamic resolution scaling for silky 60fps!)
-   * ─────────────────────────────────────────────────────────────────────────── */
-  initGL();
-  resize();
-
-  let lastTs = performance.now(), acc = 0, frames = 0, slow = 0;
-  function frame(ts) {
-    requestAnimationFrame(frame);
-    const dt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
-    lastTs = ts;
-    state.t += dt;
-
-    acc += dt; frames++;
-    if (acc >= 0.7 && state.webglOk) {
-      const fps = frames / acc; acc = 0; frames = 0;
-      if (fps < 20 && state.renderScale > 0.6) {
-        slow++; if (slow >= 2) { state.renderScale = Math.max(0.56, state.renderScale - 0.14); resize(); slow = 0; }
-      } else if (fps > 52 && state.renderScale < 1.0) {
-        slow = 0; state.renderScale = Math.min(1.0, state.renderScale + 0.08); resize();
+    if (e.code === 'Space') {
+      e.preventDefault();
+      if (mode === 'shattered') startMendAll();
+      else if (mode === 'intact') {
+        const L = getLayout(); shatterAt(L.vx + L.vw * 0.5, L.vy + L.vh * 0.45);
       }
-    }
-
-    updateTour(dt);
-
-    // Smooth atmospheric morphing
-    const d = 1 - Math.exp(-dt * 2.8);
-    if (!state.draggingSun) {
-      state.sunX += (state.tSunX - state.sunX) * d;
-      state.sunY += (state.tSunY - state.sunY) * d;
-    }
-    state.aurora  += (state.tAurora  - state.aurora)  * (1 - Math.exp(-dt * 3.8));
-    state.storm   += (state.tStorm   - state.storm)   * (1 - Math.exp(-dt * 3.8));
-    state.eclipse += (state.tEclipse - state.eclipse) * (1 - Math.exp(-dt * 3.8));
-    state.flash *= Math.exp(-dt * 7.5);
-
-    // Smooth moon glide into full totality in ~2s
-    if (state.eclipse > 0.1) {
-      state.eclipsePhase += (0.0 - state.eclipsePhase) * (1 - Math.exp(-dt * 1.25));
-    }
-
-    // Occasional natural lightning in Storm & natural meteors at Night/Aurora
-    if (!state.tour && state.storm > 0.65 && state.t > state.nextStormBolt) {
-      spawnLightning();
-      state.nextStormBolt = state.t + 3.2 + Math.random() * 4.2;
-    }
-    if (!state.tour && state.aurora > 0.5 && state.t > state.nextMeteor) {
-      spawnMeteor();
-      state.nextMeteor = state.t + 4.5 + Math.random() * 4.0;
-    }
-
-    // Age ripples
-    state.ripples.forEach(r => { if (r.age < 10) r.age += dt; });
-
-    updateAudio();
-
-    if (state.webglOk && gl) {
-      gl.useProgram(prog);
-      const sl = Math.hypot(state.sunX, state.sunY, 1.0) || 1;
-      gl.uniform2f(locs.uRes, glCanvas.width, glCanvas.height);
-      gl.uniform1f(locs.uTime, state.t);
-      gl.uniform3f(locs.uSunDir, state.sunX / sl, state.sunY / sl, 1.0 / sl);
-      gl.uniform1f(locs.uAurora, state.aurora);
-      gl.uniform1f(locs.uStorm, state.storm);
-      gl.uniform1f(locs.uEclipse, state.eclipse);
-      gl.uniform1f(locs.uEclipseOffset, state.eclipsePhase);
-      gl.uniform1f(locs.uFlash, state.flash);
-      gl.uniform1f(locs.uFlashX, state.flashX);
-      const rs = state.ripples;
-      gl.uniform4f(locs.uR0, rs[0].x, rs[0].z, rs[0].age, rs[0].amp);
-      gl.uniform4f(locs.uR1, rs[1].x, rs[1].z, rs[1].age, rs[1].amp);
-      gl.uniform4f(locs.uR2, rs[2].x, rs[2].z, rs[2].age, rs[2].amp);
-      gl.uniform4f(locs.uR3, rs[3].x, rs[3].z, rs[3].age, rs[3].amp);
-      gl.uniform4f(locs.uR4, rs[4].x, rs[4].z, rs[4].age, rs[4].amp);
-      gl.uniform4f(locs.uR5, rs[5].x, rs[5].z, rs[5].age, rs[5].amp);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
-    }
-
-    drawFX(dt);
-  }
-  requestAnimationFrame(frame);
+    } else if (e.key === 'm' || e.key === 'M') toggleAudio();
+    else if (e.key === 'r' || e.key === 'R') setupVessel(curKey);
+  });
 })();
 </script>
 </body>
