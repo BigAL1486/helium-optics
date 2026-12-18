@@ -150,13 +150,14 @@
   .overlay-screen.hidden { transform: scale(1.04); }
 
   .crest {
-    width: 44px; height: 48px;
-    background: linear-gradient(155deg, #ffe59e 0%, #c9861d 55%, #5c3308 100%);
+    width: 48px; height: 52px;
+    background: linear-gradient(155deg, #ffe9a8 0%, #c9861d 54%, #522d07 100%);
     clip-path: polygon(50% 0%, 100% 18%, 88% 72%, 50% 100%, 12% 72%, 0% 18%);
-    display: grid; place-items: center; padding-bottom: 4px;
-    box-shadow: 0 10px 30px rgba(235,176,64,0.48);
-    color: #1c1002; font-family: Georgia, serif; font-size: 20px; font-weight: 900;
+    display: grid; place-items: center; padding-bottom: 3px;
+    box-shadow: 0 10px 34px rgba(235,176,64,0.52), inset 0 1px 0 rgba(255,248,220,0.65);
+    color: #1c1002;
   }
+  .crest svg { width: 24px; height: 24px; filter: drop-shadow(0 1px 0 rgba(255,236,184,0.45)); }
   .hero-title {
     font-family: "Iowan Old Style", "Palatino Linotype", "Cinzel", Georgia, serif;
     font-size: clamp(54px, 11vw, 108px); font-weight: 700; letter-spacing: 0.2em;
@@ -276,7 +277,7 @@
     <div class="center-hud" id="centerHud">
       <div class="charge-wrap"><div class="charge-fill" id="chargeFill"></div></div>
       <div class="charge-lbl" id="chargeLbl">Judgment 40%</div>
-      <button class="unleash-btn" id="unleashBtn">⚡ Unleash Judgment · Space</button>
+      <button class="unleash-btn" id="unleashBtn">✦ Unleash Judgment · Space</button>
     </div>
 
     <div class="top-right">
@@ -295,7 +296,12 @@
 
 <!-- Live Title Screen -->
 <div class="overlay-screen" id="titleScreen">
-  <div class="crest">⚔</div>
+  <div class="crest" aria-hidden="true">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 2.5v17M8 14.5l4-1 4 1M9.5 19.5h5" />
+      <path d="M5.5 6.5l13 11M18.5 6.5l-13 11" opacity="0.48" stroke-width="1.5" />
+    </svg>
+  </div>
   <div class="hero-title">SUNDER</div>
   <div class="hero-sub">Cleave · Parry · Judgment</div>
   <div class="mode-switch">
@@ -385,8 +391,8 @@
   /* ───────────────────────────────────────────────────────────────────────────
    * 2. PROCEDURAL CATHEDRAL AUDIO (Pipe Organ, Bronze Bell, Glass, Anvil, Drums!)
    * ─────────────────────────────────────────────────────────────────────────── */
-  let ac = null, master = null, reverb = null, noiseBuf = null;
-  let audioOn = false, lastWhoosh = 0, nextBeat = 0;
+  let ac = null, master = null, reverb = null, noiseBuf = null, ambGain = null;
+  let audioOn = false, lastWhoosh = 0, nextBeat = 0, lastBrazierSound = 0;
 
   function initAudio() {
     if (ac) return;
@@ -397,19 +403,33 @@
     comp.threshold.value = -12; comp.ratio.value = 4;
     master = ac.createGain(); master.gain.value = 0.0001;
 
-    // Vast 3.2-second stone cathedral nave reverb!
+    // Vast 3.4-second stone cathedral nave impulse reverb
     const rate = ac.sampleRate;
-    const ir = ac.createBuffer(2, Math.floor(rate * 3.2), rate);
+    const ir = ac.createBuffer(2, Math.floor(rate * 3.4), rate);
     for (let ch = 0; ch < 2; ch++) {
       const d = ir.getChannelData(ch);
-      for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2.35);
+      for (let i = 0; i < d.length; i++) {
+        const env = Math.pow(1 - i / d.length, 2.45);
+        d[i] = (Math.random() * 2 - 1) * env;
+      }
     }
     reverb = ac.createConvolver(); reverb.buffer = ir;
-    const rg = ac.createGain(); rg.gain.value = 0.44;
+    const rg = ac.createGain(); rg.gain.value = 0.46;
 
-    noiseBuf = ac.createBuffer(1, rate * 1.1, rate);
+    noiseBuf = ac.createBuffer(1, rate * 1.4, rate);
     const nd = noiseBuf.getChannelData(0);
     for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+
+    // Subtle looping stone-nave air & distant warm D2 drone bed
+    const ambNoise = ac.createBufferSource(); ambNoise.buffer = noiseBuf; ambNoise.loop = true;
+    const ambLp = ac.createBiquadFilter(); ambLp.type = 'bandpass'; ambLp.frequency.value = 180; ambLp.Q.value = 0.9;
+    const drone = ac.createOscillator(); drone.type = 'sine'; drone.frequency.value = 73.42;
+    const droneG = ac.createGain(); droneG.gain.value = 0.028;
+    ambGain = ac.createGain(); ambGain.gain.value = 0.0001;
+    ambNoise.connect(ambLp); ambLp.connect(ambGain);
+    drone.connect(droneG); droneG.connect(ambGain);
+    ambGain.connect(master);
+    ambNoise.start(); drone.start();
 
     master.connect(comp); comp.connect(ac.destination);
     reverb.connect(rg); rg.connect(master);
@@ -421,12 +441,14 @@
       initAudio(); if (!ac) return;
       if (ac.state === 'suspended') ac.resume();
       audioOn = true;
-      master.gain.setTargetAtTime(0.86, ac.currentTime, 0.08);
+      master.gain.setTargetAtTime(0.88, ac.currentTime, 0.08);
+      if (ambGain) ambGain.gain.setTargetAtTime(0.18, ac.currentTime, 0.55);
       soundBtn.classList.add('active'); soundLbl.textContent = 'On';
       playChurchBell(293.66, 0.09, 1.8);
     } else {
       audioOn = false;
       if (ac && master) master.gain.setTargetAtTime(0.0001, ac.currentTime, 0.08);
+      if (ambGain) ambGain.gain.setTargetAtTime(0.0001, ac.currentTime, 0.25);
       soundBtn.classList.remove('active'); soundLbl.textContent = 'Sound';
     }
   }
@@ -434,19 +456,37 @@
   function playWhoosh(speed) {
     if (!ac || !audioOn || !noiseBuf) return;
     const ms = performance.now();
-    if (ms - lastWhoosh < 80) return;
+    if (ms - lastWhoosh < 78) return;
     lastWhoosh = ms;
     const now = ac.currentTime;
     const ns = ac.createBufferSource(); ns.buffer = noiseBuf;
     const bp = ac.createBiquadFilter(); bp.type = 'bandpass';
-    bp.frequency.setValueAtTime(520 + Math.min(1800, speed * 1.1), now);
-    bp.frequency.exponentialRampToValueAtTime(180, now + 0.16);
-    bp.Q.value = 1.8;
+    bp.frequency.setValueAtTime(520 + Math.min(2000, speed * 1.15), now);
+    bp.frequency.exponentialRampToValueAtTime(170, now + 0.17);
+    bp.Q.value = 1.9;
     const g = ac.createGain();
-    g.gain.setValueAtTime(Math.min(0.20, 0.05 + speed * 0.00011), now);
-    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
+    g.gain.setValueAtTime(Math.min(0.22, 0.05 + speed * 0.00011), now);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.19);
     ns.connect(bp); bp.connect(g); g.connect(master);
-    ns.start(now); ns.stop(now + 0.19);
+    ns.start(now); ns.stop(now + 0.2);
+  }
+
+  function playBrazierFlare() {
+    if (!ac || !audioOn || !noiseBuf) return;
+    const ms = performance.now();
+    if (ms - lastBrazierSound < 240) return;
+    lastBrazierSound = ms;
+    const now = ac.currentTime;
+    const ns = ac.createBufferSource(); ns.buffer = noiseBuf;
+    const bp = ac.createBiquadFilter(); bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(340, now); bp.frequency.exponentialRampToValueAtTime(1400, now + 0.22);
+    bp.Q.value = 1.2;
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(0.11, now + 0.03);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.28);
+    ns.connect(bp); bp.connect(g); g.connect(reverb); g.connect(master);
+    ns.start(now); ns.stop(now + 0.3);
   }
 
   function playChurchBell(hz = 220, amp = 0.16, dur = 2.1) {
@@ -482,67 +522,123 @@
     if (!ac || !audioOn) return;
     const now = ac.currentTime;
     const o = ac.createOscillator(), g = ac.createGain();
-    o.type = 'sine'; o.frequency.setValueAtTime(106, now); o.frequency.exponentialRampToValueAtTime(38, now + 0.25);
-    g.gain.setValueAtTime(amp, now); g.gain.exponentialRampToValueAtTime(0.0001, now + 0.38);
+    o.type = 'sine'; o.frequency.setValueAtTime(106, now); o.frequency.exponentialRampToValueAtTime(36, now + 0.28);
+    g.gain.setValueAtTime(amp, now); g.gain.exponentialRampToValueAtTime(0.0001, now + 0.42);
     o.connect(g); g.connect(master); g.connect(reverb);
-    o.start(now); o.stop(now + 0.4);
+    o.start(now); o.stop(now + 0.45);
   }
 
   function playGlassCrash(pitch = 1.0, amp = 0.14) {
-    if (!ac || !audioOn) return;
+    if (!ac || !audioOn || !noiseBuf) return;
     const now = ac.currentTime;
     const ns = ac.createBufferSource(); ns.buffer = noiseBuf;
     const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 2400 * pitch;
     const ng = ac.createGain();
     ng.gain.setValueAtTime(amp, now); ng.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
     ns.connect(hp); hp.connect(ng); ng.connect(master); ng.connect(reverb);
-    ns.start(now); ns.stop(now + 0.2);
-    for (let i = 0; i < 4; i++) {
+    ns.start(now); ns.stop(now + 0.22);
+    for (let i = 0; i < 5; i++) {
       const o = ac.createOscillator(), g = ac.createGain();
-      o.type = 'sine'; o.frequency.value = (1800 + Math.random() * 2400) * pitch;
-      const t0 = now + Math.random() * 0.04;
-      g.gain.setValueAtTime(0.055, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.25);
-      o.connect(g); g.connect(reverb); o.start(t0); o.stop(t0 + 0.3);
+      o.type = 'sine'; o.frequency.value = (1900 + Math.random() * 2800) * pitch;
+      const t0 = now + Math.random() * 0.055;
+      g.gain.setValueAtTime(0.05, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.24);
+      o.connect(g); g.connect(reverb); o.start(t0); o.stop(t0 + 0.28);
+    }
+  }
+
+  function playLiquidSplash() {
+    if (!ac || !audioOn || !noiseBuf) return;
+    const now = ac.currentTime;
+    const ns = ac.createBufferSource(); ns.buffer = noiseBuf;
+    const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 1.4;
+    bp.frequency.setValueAtTime(1600, now); bp.frequency.exponentialRampToValueAtTime(420, now + 0.28);
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.14, now); g.gain.exponentialRampToValueAtTime(0.0001, now + 0.3);
+    ns.connect(bp); bp.connect(g); g.connect(master); g.connect(reverb);
+    ns.start(now); ns.stop(now + 0.32);
+    // Tiny crystalline liquid droplet blips
+    for (let i = 0; i < 3; i++) {
+      const o = ac.createOscillator(), og = ac.createGain();
+      const t0 = now + 0.03 + i * 0.045;
+      const base = 520 + Math.random() * 480;
+      o.type = 'sine'; o.frequency.setValueAtTime(base, t0);
+      o.frequency.exponentialRampToValueAtTime(base * 1.9, t0 + 0.07);
+      og.gain.setValueAtTime(0.045, t0); og.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.08);
+      o.connect(og); og.connect(reverb); o.start(t0); o.stop(t0 + 0.09);
+    }
+  }
+
+  function playCoinCascade(count = 4) {
+    if (!ac || !audioOn) return;
+    const now = ac.currentTime;
+    for (let i = 0; i < count; i++) {
+      const t0 = now + i * 0.042 + Math.random() * 0.02;
+      const base = 2400 + Math.random() * 1400;
+      [1, 1.52].forEach((m, idx) => {
+        const o = ac.createOscillator(), g = ac.createGain();
+        o.type = 'triangle'; o.frequency.value = base * m;
+        g.gain.setValueAtTime(0.045 / (idx + 1), t0);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.14);
+        o.connect(g); g.connect(master); g.connect(reverb);
+        o.start(t0); o.stop(t0 + 0.16);
+      });
     }
   }
 
   function playSliceSound(type, combo) {
     if (!ac || !audioOn) return;
     const hz = ORGAN_NOTES[Math.abs(combo) % ORGAN_NOTES.length];
-    if (type === 'chalice') playChurchBell(hz * 0.5, 0.14, 1.4);
-    else if (type === 'rose') { playGlassCrash(1.1, 0.15); playChurchBell(hz, 0.06, 0.9); }
-    else if (type === 'flask') { playGlassCrash(1.35, 0.13); playChurchBell(hz * 1.25, 0.05, 0.7); }
-    else if (type === 'chest') { playChurchBell(hz, 0.12, 0.9); playGlassCrash(1.6, 0.08); }
+    if (type === 'chalice') { playChurchBell(hz * 0.5, 0.14, 1.45); playCoinCascade(2); }
+    else if (type === 'rose') { playGlassCrash(1.12, 0.16); playChurchBell(hz, 0.06, 0.9); }
+    else if (type === 'flask') { playGlassCrash(1.38, 0.12); playLiquidSplash(); playChurchBell(hz * 1.25, 0.04, 0.65); }
+    else if (type === 'chest') { playCoinCascade(5); playChurchBell(hz, 0.1, 0.9); }
   }
 
   function playParrySound() {
     if (!ac || !audioOn) return;
+    const now = ac.currentTime;
     playWarDrum(0.55);
-    playChurchBell(440, 0.16, 1.6);
-    playGlassCrash(1.5, 0.16);
+    // Authentic broadsword-on-quarrel metallic ring (inharmonic steel partials)
+    [880, 1432, 2110, 3290].forEach((f, idx) => {
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = idx < 2 ? 'triangle' : 'sine';
+      o.frequency.setValueAtTime(f * 1.03, now);
+      o.frequency.exponentialRampToValueAtTime(f, now + 0.05);
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.exponentialRampToValueAtTime(0.14 / (1 + idx * 0.55), now + 0.004);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 1.05 / (1 + idx * 0.4));
+      o.connect(g); g.connect(master); g.connect(reverb);
+      o.start(now); o.stop(now + 1.15);
+    });
+    // Crisp transient steel spark crack
+    const ns = ac.createBufferSource(); ns.buffer = noiseBuf;
+    const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 3800;
+    const ng = ac.createGain(); ng.gain.setValueAtTime(0.24, now); ng.gain.exponentialRampToValueAtTime(0.0001, now + 0.07);
+    ns.connect(hp); hp.connect(ng); ng.connect(master);
+    ns.start(now); ns.stop(now + 0.09);
   }
 
   function playBombSound() {
-    if (!ac || !audioOn) return;
+    if (!ac || !audioOn || !noiseBuf) return;
     const now = ac.currentTime;
-    playWarDrum(0.85);
+    playWarDrum(0.9);
     const ns = ac.createBufferSource(); ns.buffer = noiseBuf;
     const lp = ac.createBiquadFilter(); lp.type = 'lowpass';
-    lp.frequency.setValueAtTime(1100, now); lp.frequency.exponentialRampToValueAtTime(75, now + 0.8);
+    lp.frequency.setValueAtTime(1250, now); lp.frequency.exponentialRampToValueAtTime(68, now + 0.9);
     const g = ac.createGain();
-    g.gain.setValueAtTime(0.62, now); g.gain.exponentialRampToValueAtTime(0.0001, now + 0.85);
+    g.gain.setValueAtTime(0.66, now); g.gain.exponentialRampToValueAtTime(0.0001, now + 0.95);
     ns.connect(lp); lp.connect(g); g.connect(master); g.connect(reverb);
-    ns.start(now); ns.stop(now + 0.88);
+    ns.start(now); ns.stop(now + 0.98);
   }
 
   function playJudgmentSound() {
     if (!ac || !audioOn) return;
-    playOrganChord([146.83, 220, 293.66, 349.23], 0.09, 0.8);
+    playOrganChord([146.83, 220, 293.66, 349.23], 0.09, 0.85);
     playGlassCrash(1.4, 0.18);
     setTimeout(() => {
       playWarDrum(0.95);
-      playChurchBell(146.83, 0.24, 2.8);
-      playOrganChord([293.66, 440, 587.33, 698.46], 0.09, 2.2);
+      playChurchBell(146.83, 0.24, 3.0);
+      playOrganChord([293.66, 440, 587.33, 698.46], 0.09, 2.3);
     }, 340);
   }
 
@@ -566,9 +662,30 @@
   let bolts = [];
   let chest = null;
   let particles = [];
+  let shockwaves = [];
+  let impactFlares = [];
   let floorSparks = [];    // lingering glass/gold debris glinting on cathedral flagstones!
   let popups = [];
   let embers = [];
+  let dustMotes = [];
+  let naveGlow = { a: 0, col: '255,212,118' };
+  let bgDraw = { ox: 0, oy: 0, dw: W, dh: H, floorY: H * 0.87 };
+  // Measured directly from cathedral.webp (1344x756) for pixel-locked live flames & slash flare!
+  const BRAZIERS = [
+    { u: 0.0644, v: 0.7029, s: 1.0, lastFlare: 0 },
+    { u: 0.3159, v: 0.7426, s: 0.42, lastFlare: 0 },
+    { u: 0.6937, v: 0.7412, s: 0.42, lastFlare: 0 },
+    { u: 0.9387, v: 0.7014, s: 1.0, lastFlare: 0 }
+  ];
+  for (let i = 0; i < 42; i++) {
+    dustMotes.push({
+      x: Math.random(), y: Math.random(),
+      r: 0.8 + Math.random() * 1.9,
+      vx: 0.004 + Math.random() * 0.009,
+      vy: 0.003 + Math.random() * 0.008,
+      ph: Math.random() * 6.28
+    });
+  }
   let pointer = { x: W * 0.5, y: H * 0.5, px: W * 0.5, py: H * 0.5, active: false, down: false };
 
   function resize() {
@@ -623,6 +740,7 @@
     wave = 1; waveTime = 0; charge = 40; fever = 0;
     chest = null; chestCooldown = 11;
     targets = []; halves = []; bolts = []; popups = []; floorSparks = [];
+    shockwaves = []; impactFlares = []; naveGlow.a = 0;
     spawnTimer = 0.35; boltTimer = 4.2;
     playWarDrum(0.45);
     playChurchBell(293.66, 0.12, 1.5);
@@ -734,27 +852,48 @@
     return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
   }
 
-  function spawnBurst(x, y, col, count = 18, speed = 280, kind = 'spark') {
+  function spawnBurst(x, y, col, count = 18, speed = 280, kind = 'spark', pal = null) {
     for (let i = 0; i < count; i++) {
+      if (particles.length >= 280) particles.shift();
       const a = Math.random() * Math.PI * 2;
       const sp = 55 + Math.random() * speed;
+      const c = pal ? pal[i % pal.length] : col;
+      const k = kind === 'glass' ? 'glass' : kind === 'liquid' ? 'liquid' : kind === 'coin' ? 'coin' : kind === 'smoke' ? 'smoke' : (i % 4 === 0 ? 'glass' : 'spark');
+      const life = k === 'smoke' ? 0.9 + Math.random() * 0.75 : 0.45 + Math.random() * 0.68;
       particles.push({
-        x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 45,
-        r: kind === 'coin' ? 4.5 + Math.random() * 2.5 : 2 + Math.random() * 4,
-        col, life: 0.48 + Math.random() * 0.65, max: 1.1,
-        kind: i % 3 === 0 ? 'glass' : kind
+        x, y,
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp - (k === 'liquid' ? 65 : 42),
+        r: k === 'coin' ? 5.0 + Math.random() * 2.5 : k === 'smoke' ? 12 + Math.random() * 14 : k === 'glass' ? 3.5 + Math.random() * 4.5 : 1.8 + Math.random() * 3.8,
+        rot: Math.random() * 6.28,
+        vrot: (Math.random() - 0.5) * 14,
+        col: c, life, max: life,
+        bounced: false,
+        kind: k
       });
     }
-    // Leave subtle shimmering shards on the cathedral floor!
-    if (floorSparks.length < 70 && kind !== 'smoke') {
-      for (let k = 0; k < 2; k++) {
+    if (floorSparks.length < 90 && kind !== 'smoke') {
+      const n = kind === 'coin' ? 3 : 2;
+      for (let k = 0; k < n; k++) {
         floorSparks.push({
-          x: x + (Math.random() - 0.5) * 140,
-          y: H * (0.82 + Math.random() * 0.14),
-          r: 2 + Math.random() * 3, col
+          x: x + (Math.random() - 0.5) * 150,
+          y: bgDraw.floorY + (Math.random() - 0.25) * 44,
+          r: kind === 'liquid' ? 4 + Math.random() * 5 : 1.8 + Math.random() * 2.6,
+          col: pal ? pal[k % pal.length] : col,
+          isPuddle: kind === 'liquid'
         });
       }
     }
+  }
+
+  function addShockwave(x, y, rEnd, col, width = 3.2, life = 0.34) {
+    if (shockwaves.length >= 18) shockwaves.shift();
+    shockwaves.push({ x, y, r: 8, rEnd, col, width, age: 0, life });
+  }
+
+  function addImpactFlare(x, y, ang, col, len = 110) {
+    if (impactFlares.length >= 14) impactFlares.shift();
+    impactFlares.push({ x, y, ang, col, len, age: 0, life: 0.24 });
   }
 
   function drawRelicSprite(type, r, fuse, isHalf = false) {
@@ -767,21 +906,21 @@
       // Subtle ambient backlight aura matching relic material (skip on bisected halves so the cut plane never slices a glow box)
       if (!isHalf) {
         if (type === 'rose') {
-          const g = ctx.createRadialGradient(0, 0, r * 0.2, 0, 0, r * 1.45);
-          g.addColorStop(0, 'rgba(90,195,255,0.42)'); g.addColorStop(1, 'rgba(40,100,255,0)');
-          ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r * 1.45, 0, Math.PI * 2); ctx.fill();
+          const g = ctx.createRadialGradient(0, 0, r * 0.2, 0, 0, r * 1.48);
+          g.addColorStop(0, 'rgba(90,195,255,0.44)'); g.addColorStop(0.55, 'rgba(255,190,90,0.12)'); g.addColorStop(1, 'rgba(40,100,255,0)');
+          ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r * 1.48, 0, Math.PI * 2); ctx.fill();
         } else if (type === 'flask') {
-          const g = ctx.createRadialGradient(0, 0, r * 0.2, 0, 0, r * 1.45);
-          g.addColorStop(0, 'rgba(56,245,205,0.42)'); g.addColorStop(1, 'rgba(0,180,180,0)');
-          ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r * 1.45, 0, Math.PI * 2); ctx.fill();
+          const g = ctx.createRadialGradient(0, 0, r * 0.2, 0, 0, r * 1.48);
+          g.addColorStop(0, 'rgba(56,245,205,0.46)'); g.addColorStop(1, 'rgba(0,180,180,0)');
+          ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r * 1.48, 0, Math.PI * 2); ctx.fill();
         } else if (type === 'chalice') {
-          const g = ctx.createRadialGradient(0, 0, r * 0.2, 0, 0, r * 1.45);
-          g.addColorStop(0, 'rgba(255,208,92,0.42)'); g.addColorStop(1, 'rgba(255,150,20,0)');
-          ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r * 1.45, 0, Math.PI * 2); ctx.fill();
+          const g = ctx.createRadialGradient(0, 0, r * 0.2, 0, 0, r * 1.48);
+          g.addColorStop(0, 'rgba(255,212,96,0.46)'); g.addColorStop(1, 'rgba(255,150,20,0)');
+          ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r * 1.48, 0, Math.PI * 2); ctx.fill();
         } else if (type === 'bomb') {
           const d = 0.5 + 0.5 * Math.sin(t * 16 + fuse);
           const g = ctx.createRadialGradient(0, 0, r * 0.4, 0, 0, r * 1.5);
-          g.addColorStop(0, `rgba(255,68,28,${(0.32 + d * 0.3).toFixed(2)})`); g.addColorStop(1, 'rgba(255,20,0,0)');
+          g.addColorStop(0, `rgba(255,68,28,${(0.34 + d * 0.32).toFixed(2)})`); g.addColorStop(1, 'rgba(255,20,0,0)');
           ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r * 1.5, 0, Math.PI * 2); ctx.fill();
         }
       }
@@ -789,19 +928,19 @@
       if (type === 'bomb' && !isHalf) {
         // Live sparkling fuse burst right on top of the clean braided fuse tip
         const fx = 0, fy = -dh * 0.48;
-        const pulse = 0.75 + 0.35 * Math.sin(t * 36 + fuse);
-        const fg = ctx.createRadialGradient(fx, fy, 1, fx, fy, 18 * pulse);
+        const pulse = 0.78 + 0.34 * Math.sin(t * 36 + fuse);
+        const fg = ctx.createRadialGradient(fx, fy, 1, fx, fy, 20 * pulse);
         fg.addColorStop(0, '#ffffff');
-        fg.addColorStop(0.35, 'rgba(255,220,105,0.92)');
-        fg.addColorStop(0.7, 'rgba(255,112,24,0.45)');
+        fg.addColorStop(0.34, 'rgba(255,220,105,0.94)');
+        fg.addColorStop(0.68, 'rgba(255,112,24,0.48)');
         fg.addColorStop(1, 'rgba(255,60,0,0)');
         ctx.fillStyle = fg;
-        ctx.beginPath(); ctx.arc(fx, fy, 18 * pulse, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = 'rgba(255,236,155,0.88)';
+        ctx.beginPath(); ctx.arc(fx, fy, 20 * pulse, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = 'rgba(255,238,162,0.92)';
         ctx.lineWidth = 1.6;
         for (let s = 0; s < 6; s++) {
-          const sa = t * 9 + fuse + s * 1.047 + Math.sin(t * 23 + s) * 0.28;
-          const sl = 7 + (s % 2) * 5 + Math.sin(t * 42 + s * 3) * 3;
+          const sa = t * 9.5 + fuse + s * 1.047 + Math.sin(t * 23 + s) * 0.28;
+          const sl = 7 + (s % 2) * 5.5 + Math.sin(t * 42 + s * 3) * 3;
           ctx.beginPath();
           ctx.moveTo(fx + Math.cos(sa) * 3, fy + Math.sin(sa) * 3);
           ctx.lineTo(fx + Math.cos(sa) * sl, fy + Math.sin(sa) * sl);
@@ -819,8 +958,11 @@
     tg.sliced = true;
 
     if (tg.type === 'bomb') {
-      spawnBurst(tg.x, tg.y, '#ff8d3b', 42, 480, 'spark');
-      spawnBurst(tg.x, tg.y, '#3a3430', 22, 240, 'smoke');
+      spawnBurst(tg.x, tg.y, '#ff8d3b', 44, 520, 'spark', ['#fff2ad', '#ffbe4a', '#ff5b24', '#d92818']);
+      spawnBurst(tg.x, tg.y, '#2a2420', 18, 220, 'smoke', ['#2a2420', '#3f3630', '#1c1816']);
+      addShockwave(tg.x, tg.y, tg.r * 5.2, 'rgba(255,148,58,0.88)', 6.5, 0.48);
+      addImpactFlare(tg.x, tg.y, angle, '#ff9842', 190);
+      naveGlow = { a: 0.55, col: '255,96,36' };
       playBombSound();
       loseLife('BLAST!', tg.x, tg.y);
       return;
@@ -831,16 +973,32 @@
       halves.push({
         type: tg.type, x: tg.x + nx * side * 5, y: tg.y + ny * side * 5,
         r: tg.r, rot: tg.rot, cutAngle: angle, side,
-        vx: tg.vx * 0.6 + nx * side * (165 + Math.random() * 75),
-        vy: tg.vy * 0.52 + ny * side * 55 - 70,
-        vrot: tg.vrot + side * (4.4 + Math.random() * 3.5),
-        life: 1.5, glow: 1.0
+        vx: tg.vx * 0.62 + nx * side * (170 + Math.random() * 80),
+        vy: tg.vy * 0.52 + ny * side * 55 - 75,
+        vrot: tg.vrot + side * (4.2 + Math.random() * 3.4),
+        life: 1.55, glow: 1.0
       });
     });
 
-    const pal = tg.type === 'rose' ? '#58c8ff' : tg.type === 'flask' ? '#3df5be' : '#ffd86b';
-    spawnBurst(tg.x, tg.y, pal, 20, 320, tg.type === 'rose' ? 'glass' : 'spark');
-    spawnBurst(tg.x, tg.y, '#fff5d8', 8, 380);
+    if (tg.type === 'rose') {
+      spawnBurst(tg.x, tg.y, '#58c8ff', 22, 340, 'glass', ['#4ec8ff', '#2e7eff', '#ffd468', '#e63e4f', '#fff4d4']);
+      spawnBurst(tg.x, tg.y, '#fff5d8', 8, 390, 'spark');
+      addShockwave(tg.x, tg.y, tg.r * 2.5, 'rgba(116,204,255,0.82)', 3.0, 0.30);
+      addImpactFlare(tg.x, tg.y, angle, '#9ae0ff', 145);
+      naveGlow = { a: Math.max(naveGlow.a, 0.22), col: '105,195,255' };
+    } else if (tg.type === 'flask') {
+      spawnBurst(tg.x, tg.y, '#3df5be', 20, 320, 'liquid', ['#3efad0', '#18c8b8', '#78ffe8', '#1f8cff']);
+      spawnBurst(tg.x, tg.y, '#c8fff5', 12, 350, 'glass', ['#d4fff7', '#6bf7da', '#a6ebff']);
+      addShockwave(tg.x, tg.y, tg.r * 2.4, 'rgba(72,248,210,0.8)', 2.8, 0.28);
+      addImpactFlare(tg.x, tg.y, angle, '#8dffe3', 140);
+      naveGlow = { a: Math.max(naveGlow.a, 0.22), col: '56,245,205' };
+    } else {
+      spawnBurst(tg.x, tg.y, '#ffd86b', 20, 360, 'spark', ['#fff4b8', '#ffd258', '#e89d24']);
+      spawnBurst(tg.x, tg.y, '#ff3d54', 7, 300, 'glass', ['#ff4058', '#b8102a', '#ffe694']);
+      addShockwave(tg.x, tg.y, tg.r * 2.8, 'rgba(255,222,118,0.88)', 3.6, 0.34);
+      addImpactFlare(tg.x, tg.y, angle, '#ffe594', 165);
+      naveGlow = { a: Math.max(naveGlow.a, 0.28), col: '255,212,102' };
+    }
 
     if (addScore) {
       combo += 1; comboTimer = 2.6;
@@ -853,8 +1011,8 @@
       const pts = base * mult;
       score += pts;
       charge = Math.min(100, charge + (tg.type === 'chalice' ? 11 : 7));
-      hitStop = Math.max(hitStop, 0.022);
-      shake = Math.max(shake, 0.26);
+      hitStop = Math.max(hitStop, 0.024);
+      shake = Math.max(shake, tg.type === 'chalice' ? 0.32 : 0.25);
       popups.push({
         x: tg.x, y: tg.y - 16,
         txt: `+${pts}${mult > 1 ? ` ×${mult}` : ''}`,
@@ -896,6 +1054,33 @@
     const ang = Math.atan2(y2 - y1, x2 - x1);
     playWhoosh(spd);
 
+    // Shed subtle golden forge micro-sparks on fast broadsword whip strokes
+    if (spd > 950 && particles.length < 240 && Math.random() < 0.65) {
+      particles.push({
+        x: x2, y: y2,
+        vx: -Math.cos(ang) * (40 + Math.random() * 90) + (Math.random() - 0.5) * 60,
+        vy: -Math.sin(ang) * (40 + Math.random() * 90) - 30,
+        r: 1.5 + Math.random() * 1.8, rot: 0, vrot: 0,
+        col: fever > 0.5 ? '#ffbe4a' : '#fff0be',
+        life: 0.22 + Math.random() * 0.18, max: 0.4, bounced: false, kind: 'spark'
+      });
+    }
+
+    // Interactive cathedral braziers flare up when slashed (works on title screen too!)
+    const nowMs = performance.now();
+    BRAZIERS.forEach(bz => {
+      if (nowMs - bz.lastFlare < 180) return;
+      const bx = bgDraw.ox + bz.u * bgDraw.dw;
+      const by = bgDraw.oy + bz.v * bgDraw.dh;
+      const hitR = Math.max(24, 58 * bz.s * (bgDraw.dw / 1344));
+      if (distPointSeg(bx, by, x1, y1, x2, y2) < hitR) {
+        bz.lastFlare = nowMs;
+        spawnBurst(bx, by - 8 * bz.s, '#ffaa38', Math.round(14 * bz.s + 6), 210, 'spark', ['#fff3b0', '#ffbe44', '#ff6420']);
+        naveGlow = { a: Math.max(naveGlow.a, 0.18 * bz.s), col: '255,152,54' };
+        playBrazierFlare();
+      }
+    });
+
     // Slice drifting golden embers on title screen too!
     for (let i = embers.length - 1; i >= 0; i--) {
       const e = embers[i];
@@ -908,20 +1093,25 @@
     if (gameState !== 'playing') return;
 
     // 1. Rapid-Slash Royal Reliquary Chest Piñata!
-    if (chest && performance.now() - chest.lastHit > 110) {
+    if (chest && nowMs - chest.lastHit > 110) {
       if (distPointSeg(chest.x, chest.y, x1, y1, x2, y2) < chest.r * 1.15) {
-        chest.lastHit = performance.now();
+        chest.lastHit = nowMs;
         chest.hp -= 1; chest.hitFlash = 1.0; chest.shake = 1.0;
-        spawnBurst(chest.x, chest.y, '#ffd866', 18, 360, 'coin');
+        spawnBurst(chest.x, chest.y, '#ffd866', 18, 380, 'coin', ['#ffe994', '#f5b832', '#ffcb52']);
+        spawnBurst(chest.x, chest.y, '#fff6d8', 6, 300, 'spark');
+        addImpactFlare(chest.x, chest.y, ang, '#ffe894', 120);
+        naveGlow = { a: Math.max(naveGlow.a, 0.24), col: '255,216,102' };
         shake = Math.max(shake, 0.35); hitStop = 0.025;
         if (chest.hp <= 0) {
           score += 1200; charge = Math.min(100, charge + 35); fever = 1.0;
           combo += 4; comboTimer = 3.2; if (combo > maxCombo) maxCombo = combo;
-          spawnBurst(chest.x, chest.y, '#ffe078', 55, 520, 'coin');
-          spawnBurst(chest.x, chest.y, '#ff4d58', 18, 420);
+          spawnBurst(chest.x, chest.y, '#ffe078', 48, 540, 'coin', ['#fff0a6', '#ffd254', '#e8a224']);
+          spawnBurst(chest.x, chest.y, '#ff4d58', 16, 420, 'glass', ['#ff3b58', '#42aaff', '#3df5be', '#ffe885']);
+          addShockwave(chest.x, chest.y, chest.r * 3.8, 'rgba(255,228,128,0.92)', 5.0, 0.44);
           popups.push({ x: chest.x, y: chest.y - 24, txt: 'RELIQUARY +1,200!', col: '#ffe894', age: 0, big: true });
           playOrganChord([293.66, 369.99, 440, 587.33], 0.09, 1.8);
           playChurchBell(293.66, 0.2, 2.2);
+          playCoinCascade(8);
           chest = null;
         } else {
           score += 150;
@@ -932,7 +1122,7 @@
       }
     }
 
-    // 2. Deflect incoming 3D Flaming Crossbow Bolts (NOW PIERCE RELICS!)
+    // 2. Deflect incoming 3D Flaming Crossbow Bolts (PIERCE RELICS!)
     bolts.forEach(b => {
       if (b.deflected || b.z < 0.16) return;
       const bx = b.ox + (b.tx - b.ox) * b.z;
@@ -940,14 +1130,18 @@
       if (distPointSeg(bx, by, x1, y1, x2, y2) < 28 + b.z * 52) {
         b.deflected = true;
         b.px = bx; b.py = by;
-        b.dx = Math.cos(ang) * 980;
-        b.dy = Math.sin(ang) * 980 - 260;
+        b.dx = Math.cos(ang) * 1020;
+        b.dy = Math.sin(ang) * 1020 - 240;
         parried += 1; combo += 2; comboTimer = 2.9;
         if (combo > maxCombo) maxCombo = combo;
         const pts = 400 * (fever > 0.5 ? 2 : 1);
         score += pts; charge = Math.min(100, charge + 30);
-        hitStop = 0.075; shake = 0.88; flash = 0.58; flashCol = '255,228,150';
-        spawnBurst(bx, by, '#ffe48c', 32, 480);
+        hitStop = 0.08; shake = 0.92; flash = 0.58; flashCol = '255,228,150';
+        naveGlow = { a: 0.45, col: '255,214,116' };
+        spawnBurst(bx, by, '#ffe48c', 32, 500, 'spark', ['#ffffff', '#ffe88a', '#ff9f38']);
+        addShockwave(bx, by, 165, 'rgba(255,232,146,0.95)', 4.5, 0.36);
+        addImpactFlare(bx, by, ang + Math.PI * 0.5, '#fff3bf', 180);
+        addImpactFlare(bx, by, ang, '#ffbe4a', 140);
         popups.push({ x: bx, y: by - 28, txt: `PARRY! +${pts}`, col: '#ffe48c', age: 0, big: true });
         playParrySound();
         updateHUD();
@@ -1050,10 +1244,93 @@
       const dw = iw * sc, dh = ih * sc;
       const px = (pointer.x / W - 0.5) * -14;
       const py = (pointer.y / H - 0.5) * -8;
-      ctx.drawImage(imgs.bg, (W - dw) * 0.5 + px, (H - dh) * 0.5 + py, dw, dh);
+      const ox = (W - dw) * 0.5 + px, oy = (H - dh) * 0.5 + py;
+      bgDraw = { ox, oy, dw, dh, floorY: oy + 0.875 * dh };
+      ctx.drawImage(imgs.bg, ox, oy, dw, dh);
     } else {
+      bgDraw = { ox: 0, oy: 0, dw: W, dh: H, floorY: H * 0.875 };
       ctx.fillStyle = '#0d0b09'; ctx.fillRect(0, 0, W, H);
     }
+
+    // 1b. Volumetric sunlit clerestory god-rays & rose-window light bloom
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const rayPulse = 0.048 + 0.016 * Math.sin(t * 0.55);
+    const beamSpecs = [
+      { x0: 0.24, x1: 0.58, w: 0.14, a: rayPulse * 1.15 },
+      { x0: 0.34, x1: 0.72, w: 0.10, a: rayPulse * 0.85 },
+      { x0: 0.48, x1: 0.54, w: 0.22, a: rayPulse * 0.52 }
+    ];
+    beamSpecs.forEach((bm, idx) => {
+      const bx0 = bgDraw.ox + bm.x0 * bgDraw.dw;
+      const bx1 = bgDraw.ox + bm.x1 * bgDraw.dw + Math.sin(t * 0.35 + idx) * 18;
+      const bw = bm.w * bgDraw.dw;
+      const rg = ctx.createLinearGradient(bx0, bgDraw.oy, bx1, bgDraw.floorY);
+      rg.addColorStop(0, `rgba(255,228,162,${bm.a.toFixed(3)})`);
+      rg.addColorStop(0.55, `rgba(255,208,128,${(bm.a * 0.55).toFixed(3)})`);
+      rg.addColorStop(1, 'rgba(255,190,100,0)');
+      ctx.fillStyle = rg;
+      ctx.beginPath();
+      ctx.moveTo(bx0 - bw * 0.35, bgDraw.oy - 10);
+      ctx.lineTo(bx0 + bw * 0.35, bgDraw.oy - 10);
+      ctx.lineTo(bx1 + bw * 0.95, bgDraw.floorY + 30);
+      ctx.lineTo(bx1 - bw * 0.55, bgDraw.floorY + 30);
+      ctx.closePath(); ctx.fill();
+    });
+
+    // Subtle sunlit dust motes illuminated inside the cathedral shafts
+    dustMotes.forEach(m => {
+      m.x = (m.x + m.vx * rawDt) % 1;
+      m.y = (m.y + m.vy * rawDt + Math.sin(t * 0.7 + m.ph) * 0.002 * rawDt) % 1;
+      const mx = m.x * W, my = m.y * H;
+      const inBeam = Math.max(0, 1 - Math.abs(m.x - (0.28 + m.y * 0.30)) * 4.2);
+      const ma = (0.08 + inBeam * 0.34) * (0.55 + 0.45 * Math.sin(t * 2.2 + m.ph));
+      ctx.fillStyle = `rgba(255,238,192,${ma.toFixed(3)})`;
+      ctx.beginPath(); ctx.arc(mx, my, m.r, 0, Math.PI * 2); ctx.fill();
+    });
+
+    // 1c. Organic flickering firelight & gentle rising sparks on all 4 cathedral braziers
+    BRAZIERS.forEach((bz, i) => {
+      const bx = bgDraw.ox + bz.u * bgDraw.dw;
+      const by = bgDraw.oy + bz.v * bgDraw.dh;
+      const scB = bz.s * (bgDraw.dw / 1344);
+      const flk = 0.85 + 0.14 * Math.sin(t * 14.3 + i * 2.1) + 0.08 * Math.sin(t * 27.7 + i * 3.7);
+      const rad = 122 * scB * flk;
+      const fg = ctx.createRadialGradient(bx, by - 8 * scB, 2, bx, by, rad);
+      fg.addColorStop(0, `rgba(255,218,124,${(0.30 * flk).toFixed(3)})`);
+      fg.addColorStop(0.32, `rgba(255,128,36,${(0.17 * flk).toFixed(3)})`);
+      fg.addColorStop(1, 'rgba(255,70,10,0)');
+      ctx.fillStyle = fg; ctx.beginPath(); ctx.arc(bx, by, rad, 0, Math.PI * 2); ctx.fill();
+      // Tight warm breathing core over the painted flames (zero sharp polygon edges)
+      const coreR = 26 * scB * (0.9 + 0.15 * Math.sin(t * 21 + i * 1.9));
+      const cg = ctx.createRadialGradient(bx + Math.sin(t * 13 + i) * 3 * scB, by - 10 * scB, 1, bx, by - 10 * scB, coreR);
+      cg.addColorStop(0, `rgba(255,244,196,${(0.28 * flk).toFixed(3)})`);
+      cg.addColorStop(0.5, `rgba(255,168,54,${(0.14 * flk).toFixed(3)})`);
+      cg.addColorStop(1, 'rgba(255,90,10,0)');
+      ctx.fillStyle = cg; ctx.beginPath(); ctx.arc(bx, by - 10 * scB, coreR, 0, Math.PI * 2); ctx.fill();
+      // Occasional tiny rising ember spark drifting organically out of the bowl
+      if (particles.length < 230 && Math.random() < (bz.s > 0.7 ? 0.08 : 0.03)) {
+        particles.push({
+          x: bx + (Math.random() - 0.5) * 26 * scB,
+          y: by - 16 * scB,
+          vx: (Math.random() - 0.5) * 28 + Math.sin(t * 2 + i) * 14,
+          vy: -(48 + Math.random() * 52) * Math.max(0.65, bz.s),
+          r: (1.2 + Math.random() * 1.4) * Math.max(0.75, bz.s),
+          rot: 0, vrot: 0, col: Math.random() < 0.6 ? '#ffe28c' : '#ff8c32',
+          life: 0.65 + Math.random() * 0.55, max: 1.2, bounced: true, kind: 'spark'
+        });
+      }
+    });
+
+    // Dynamic bounced lighting from shattered relics, parries, and bombs!
+    naveGlow.a *= Math.exp(-rawDt * 5.2);
+    if (naveGlow.a > 0.01) {
+      const ng = ctx.createRadialGradient(W * 0.5, H * 0.48, 20, W * 0.5, H * 0.5, Math.max(W, H) * 0.68);
+      ng.addColorStop(0, `rgba(${naveGlow.col},${(naveGlow.a * 0.34).toFixed(3)})`);
+      ng.addColorStop(1, `rgba(${naveGlow.col},0)`);
+      ctx.fillStyle = ng; ctx.fillRect(0, 0, W, H);
+    }
+    ctx.restore();
 
     // Subtle molten-gold & crimson Solar Eclipse Fever tint over rose window
     if (fever > 0.05) {
@@ -1068,11 +1345,21 @@
       ctx.fillStyle = 'rgba(6, 4, 2, 0.84)'; ctx.fillRect(0, 0, W, H);
     }
 
-    // Lingering glass/gold debris glinting on the cathedral stone floor
+    // Lingering glass/gold debris & softly feathered wet alchemical puddles glinting on the cathedral stone floor
     floorSparks.forEach(s => {
-      ctx.fillStyle = s.col;
-      ctx.globalAlpha = 0.22 + 0.16 * Math.sin(t * 2.5 + s.x);
-      ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill();
+      if (s.isPuddle) {
+        ctx.save();
+        ctx.translate(s.x, s.y); ctx.scale(2.4, 0.55);
+        const pg = ctx.createRadialGradient(0, 0, 0.5, 0, 0, s.r);
+        pg.addColorStop(0, s.col); pg.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.globalAlpha = 0.22;
+        ctx.fillStyle = pg; ctx.beginPath(); ctx.arc(0, 0, s.r, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      } else {
+        ctx.fillStyle = s.col;
+        ctx.globalAlpha = 0.24 + 0.18 * Math.sin(t * 2.8 + s.x);
+        ctx.beginPath(); ctx.ellipse(s.x, s.y, s.r * 1.25, s.r * 0.65, 0, 0, Math.PI * 2); ctx.fill();
+      }
     });
     ctx.globalAlpha = 1;
 
@@ -1089,6 +1376,30 @@
     }
     ctx.globalAlpha = 1;
 
+    // Helper: soft feathered ambient-occlusion contact shadow & specular floor bounce reflection
+    const drawFloorShadow = (x, y, r, tint) => {
+      const hAbove = Math.max(0, bgDraw.floorY - y);
+      const norm = Math.max(0, Math.min(1, 1 - hAbove / (H * 0.92)));
+      if (norm <= 0.04) return;
+      const sx = r * (0.72 + (1 - norm) * 0.85);
+      ctx.save();
+      ctx.translate(x, bgDraw.floorY + 14);
+      ctx.scale(1, 0.24);
+      const sg = ctx.createRadialGradient(0, 0, sx * 0.08, 0, 0, sx);
+      sg.addColorStop(0, `rgba(4,3,2,${(norm * 0.44).toFixed(3)})`);
+      sg.addColorStop(0.55, `rgba(4,3,2,${(norm * 0.18).toFixed(3)})`);
+      sg.addColorStop(1, 'rgba(4,3,2,0)');
+      ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(0, 0, sx, 0, Math.PI * 2); ctx.fill();
+      if (tint && norm > 0.2) {
+        const rg = ctx.createRadialGradient(0, 0, 2, 0, 0, sx * 1.5);
+        rg.addColorStop(0, `rgba(${tint},${(norm * 0.25).toFixed(3)})`);
+        rg.addColorStop(1, `rgba(${tint},0)`);
+        ctx.fillStyle = rg;
+        ctx.beginPath(); ctx.arc(0, 0, sx * 1.5, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    };
+
     // 3. Royal Reliquary Chest (Rapid-Slash Piñata!)
     if (chest) {
       chest.x += chest.vx * dt;
@@ -1097,12 +1408,21 @@
       chest.shake *= Math.exp(-rawDt * 14);
       if ((chest.vx > 0 && chest.x > W + 110) || (chest.vx < 0 && chest.x < -110)) chest = null;
       else {
+        drawFloorShadow(chest.x, chest.y, chest.r * 1.15, '255,206,88');
         ctx.save();
         ctx.translate(chest.x + Math.sin(t * 80) * chest.shake * 8, chest.y + Math.cos(t * 70) * chest.shake * 6);
         const aura = ctx.createRadialGradient(0, 0, chest.r * 0.25, 0, 0, chest.r * 1.65);
         aura.addColorStop(0, 'rgba(255,214,96,0.48)'); aura.addColorStop(1, 'rgba(255,160,20,0)');
         ctx.fillStyle = aura; ctx.beginPath(); ctx.arc(0, 0, chest.r * 1.65, 0, Math.PI * 2); ctx.fill();
         drawRelicSprite('chest', chest.r, 0);
+        if (chest.hitFlash > 0.05) {
+          ctx.globalCompositeOperation = 'lighter';
+          const hg = ctx.createRadialGradient(0, 0, 4, 0, 0, chest.r * 1.3);
+          hg.addColorStop(0, `rgba(255,244,196,${(chest.hitFlash * 0.65).toFixed(2)})`);
+          hg.addColorStop(1, 'rgba(255,200,72,0)');
+          ctx.fillStyle = hg; ctx.beginPath(); ctx.arc(0, 0, chest.r * 1.3, 0, Math.PI * 2); ctx.fill();
+          ctx.globalCompositeOperation = 'source-over';
+        }
         // Tiny hp pips beneath chest
         for (let k = 0; k < chest.maxHp; k++) {
           ctx.fillStyle = k < chest.hp ? '#ffe48c' : 'rgba(255,255,255,0.22)';
@@ -1112,24 +1432,28 @@
       }
     }
 
-    // 4. Tossed 3D Relic Targets
+    // 4. Tossed 3D Relic Targets (with grounded contact shadows & floor specular bounce!)
     for (let i = targets.length - 1; i >= 0; i--) {
       const tg = targets[i];
       if (tg.sliced) { targets.splice(i, 1); continue; }
       tg.vy += 680 * dt; tg.x += tg.vx * dt; tg.y += tg.vy * dt; tg.rot += tg.vrot * dt;
       if (tg.y > H + 110 && tg.vy > 0) { targets.splice(i, 1); continue; }
+      const tint = tg.type === 'rose' ? '92,190,255' : tg.type === 'flask' ? '56,245,205' : tg.type === 'chalice' ? '255,208,92' : '255,78,32';
+      drawFloorShadow(tg.x, tg.y, tg.r, tint);
       ctx.save(); ctx.translate(tg.x, tg.y); ctx.rotate(tg.rot);
       drawRelicSprite(tg.type, tg.r, tg.fuse);
       ctx.restore();
     }
 
-    // 5. Exact Directional Bisected Relic Halves
+    // 5. Exact Directional Bisected Relic Halves (zero glow-box + material-matched cut sheen!)
     for (let i = halves.length - 1; i >= 0; i--) {
       const hf = halves[i];
-      hf.life -= rawDt; hf.glow = Math.max(0, hf.glow - rawDt * 2.8);
+      hf.life -= rawDt; hf.glow = Math.max(0, hf.glow - rawDt * 2.5);
       if (hf.life <= 0) { halves.splice(i, 1); continue; }
       hf.vy += 760 * rawDt * simScale; hf.x += hf.vx * rawDt * simScale;
       hf.y += hf.vy * rawDt * simScale; hf.rot += hf.vrot * rawDt * simScale;
+
+      drawFloorShadow(hf.x, hf.y, hf.r * 0.65, null);
 
       ctx.save();
       ctx.globalAlpha = Math.min(1, hf.life * 1.4);
@@ -1142,29 +1466,44 @@
       drawRelicSprite(hf.type, hf.r, 0, true);
       ctx.restore();
 
-      if (hf.glow > 0.05) {
+      if (hf.glow > 0.04) {
+        const edgeOuter = hf.type === 'flask' ? '66,248,206' : hf.type === 'rose' ? '106,204,255' : '255,204,76';
         ctx.save(); ctx.translate(hf.x, hf.y); ctx.rotate(hf.cutAngle);
-        ctx.strokeStyle = `rgba(255,244,196,${hf.glow.toFixed(2)})`; ctx.lineWidth = 3.6;
-        ctx.beginPath(); ctx.moveTo(-hf.r * 0.9, 0); ctx.lineTo(hf.r * 0.9, 0); ctx.stroke(); ctx.restore();
+        ctx.strokeStyle = `rgba(${edgeOuter},${(hf.glow * 0.72).toFixed(2)})`; ctx.lineWidth = 6.2; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(-hf.r * 0.85, 0); ctx.lineTo(hf.r * 0.85, 0); ctx.stroke();
+        ctx.strokeStyle = `rgba(255,252,240,${hf.glow.toFixed(2)})`; ctx.lineWidth = 2.4;
+        ctx.beginPath(); ctx.moveTo(-hf.r * 0.82, 0); ctx.lineTo(hf.r * 0.82, 0); ctx.stroke();
+        ctx.restore();
       }
     }
 
-    // 6. 3D Flaming Crossbow Bolts (DEFLECTED BOLTS PIERCE RELICS!)
+    // 6. Foreshortened 3D Forged-Iron Flaming Crossbow Bolts (Deflected bolts pierce relics!)
     for (let i = bolts.length - 1; i >= 0; i--) {
       const b = bolts[i];
       if (b.deflected) {
         b.px += b.dx * rawDt; b.py += b.dy * rawDt;
         // Piercing chain-shatter check against flying relics!
         targets.forEach(tg => {
-          if (!tg.sliced && tg.type !== 'bomb' && Math.hypot(tg.x - b.px, tg.y - b.py) < tg.r + 24) {
+          if (!tg.sliced && tg.type !== 'bomb' && Math.hypot(tg.x - b.px, tg.y - b.py) < tg.r + 26) {
             sliceTarget(tg, Math.atan2(b.dy, b.dx), true);
             popups.push({ x: tg.x, y: tg.y - 44, txt: 'PIERCED!', col: '#ffe88a', age: 0, big: false });
           }
         });
-        if (b.py < -120 || b.py > H + 120 || b.px < -120 || b.px > W + 120) { bolts.splice(i, 1); continue; }
-        ctx.save(); ctx.translate(b.px, b.py); ctx.rotate(Math.atan2(b.dy, b.dx));
-        ctx.strokeStyle = '#ffdf7e'; ctx.lineWidth = 5;
-        ctx.beginPath(); ctx.moveTo(-48, 0); ctx.lineTo(26, 0); ctx.stroke();
+        if (b.py < -140 || b.py > H + 140 || b.px < -140 || b.px > W + 140) { bolts.splice(i, 1); continue; }
+        const ba = Math.atan2(b.dy, b.dx);
+        ctx.save(); ctx.translate(b.px, b.py); ctx.rotate(ba);
+        // Blazing wake
+        const wg = ctx.createLinearGradient(-72, 0, 22, 0);
+        wg.addColorStop(0, 'rgba(255,72,16,0)');
+        wg.addColorStop(0.5, 'rgba(255,168,42,0.85)');
+        wg.addColorStop(1, '#fff9df');
+        ctx.strokeStyle = wg; ctx.lineWidth = 8; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(-72, 0); ctx.lineTo(22, 0); ctx.stroke();
+        // Forged iron bolt shaft & steel broadhead
+        ctx.strokeStyle = '#1e1a18'; ctx.lineWidth = 3.2;
+        ctx.beginPath(); ctx.moveTo(-36, 0); ctx.lineTo(18, 0); ctx.stroke();
+        ctx.fillStyle = '#fff0c4';
+        ctx.beginPath(); ctx.moveTo(30, 0); ctx.lineTo(10, -7); ctx.lineTo(14, 0); ctx.lineTo(10, 7); ctx.closePath(); ctx.fill();
         ctx.restore();
         continue;
       }
@@ -1172,37 +1511,120 @@
       if (b.z >= 1.0) { bolts.splice(i, 1); loseLife('STRUCK!', b.tx, b.ty); continue; }
       const bx = b.ox + (b.tx - b.ox) * b.z;
       const by = b.oy + (b.ty - b.oy) * b.z;
-      const ringR = Math.max(16, (1 - b.z) * 120 + 18);
-      const sz = 7 + b.z * 32;
+      const ringR = Math.max(18, (1 - b.z) * 124 + 18);
+      const sz = 7 + b.z * 34;
+      const sweet = b.z > 0.56;
 
       ctx.save();
-      ctx.strokeStyle = b.z > 0.6 ? 'rgba(255,96,48,0.95)' : 'rgba(255,204,102,0.75)';
-      ctx.lineWidth = b.z > 0.6 ? 3.5 : 2.2;
+      // Diegetic shrinking iron/ember target reticle with 4 cardinal tick marks
+      ctx.strokeStyle = sweet ? 'rgba(255,102,48,0.96)' : 'rgba(255,204,102,0.72)';
+      ctx.lineWidth = sweet ? 3.2 : 2.0;
       ctx.beginPath(); ctx.arc(bx, by, ringR, 0, Math.PI * 2); ctx.stroke();
-      const ag = ctx.createRadialGradient(bx, by, 1, bx, by, sz * 1.45);
-      ag.addColorStop(0, '#ffffff'); ag.addColorStop(0.32, '#ffbe48'); ag.addColorStop(0.68, '#d9401a'); ag.addColorStop(1, 'rgba(200,30,0,0)');
-      ctx.fillStyle = ag; ctx.beginPath(); ctx.arc(bx, by, sz * 1.45, 0, Math.PI * 2); ctx.fill();
-      // Broadhead steel cross tip
-      ctx.fillStyle = '#181414'; ctx.beginPath(); ctx.arc(bx, by, sz * 0.25, 0, Math.PI * 2); ctx.fill();
+      for (let k = 0; k < 4; k++) {
+        const ka = k * Math.PI * 0.5 + b.z * 2.2;
+        ctx.beginPath();
+        ctx.moveTo(bx + Math.cos(ka) * (ringR - 7), by + Math.sin(ka) * (ringR - 7));
+        ctx.lineTo(bx + Math.cos(ka) * (ringR + 6), by + Math.sin(ka) * (ringR + 6));
+        ctx.stroke();
+      }
+      // Blazing cone halo around hurtling bolt
+      const ag = ctx.createRadialGradient(bx, by, 1, bx, by, sz * 1.65);
+      ag.addColorStop(0, '#fffdf0'); ag.addColorStop(0.28, '#ffc44a'); ag.addColorStop(0.62, 'rgba(220,62,22,0.75)'); ag.addColorStop(1, 'rgba(200,30,0,0)');
+      ctx.fillStyle = ag; ctx.beginPath(); ctx.arc(bx, by, sz * 1.65, 0, Math.PI * 2); ctx.fill();
+      // Spinning 4-fin forged steel fletching / cruciform broadhead in 3D perspective
+      ctx.translate(bx, by); ctx.rotate(t * 14 + b.tx * 0.01);
+      ctx.fillStyle = '#241e1c';
+      for (let f = 0; f < 4; f++) {
+        ctx.rotate(Math.PI * 0.5);
+        ctx.beginPath();
+        ctx.moveTo(0, -sz * 0.14);
+        ctx.lineTo(sz * 0.92, 0);
+        ctx.lineTo(0, sz * 0.14);
+        ctx.closePath(); ctx.fill();
+      }
+      // Hot steel diamond tip glint
+      ctx.fillStyle = '#fff5cf';
+      ctx.beginPath(); ctx.moveTo(0, -sz * 0.28); ctx.lineTo(sz * 0.28, 0); ctx.lineTo(0, sz * 0.28); ctx.lineTo(-sz * 0.28, 0); ctx.closePath(); ctx.fill();
       ctx.restore();
     }
 
-    // 7. Sparks, Glass Shards & Spinning Gold Coins
+    // 7. Expanding Shockwave Rings & Sharp Cut Impact Flares
+    for (let i = shockwaves.length - 1; i >= 0; i--) {
+      const sw = shockwaves[i]; sw.age += rawDt;
+      if (sw.age >= sw.life) { shockwaves.splice(i, 1); continue; }
+      const p = sw.age / sw.life;
+      const rad = 8 + (sw.rEnd - 8) * (1 - Math.pow(1 - p, 2.4));
+      ctx.save(); ctx.globalAlpha = 1 - p;
+      ctx.strokeStyle = sw.col; ctx.lineWidth = sw.width * (1 - p * 0.7);
+      ctx.beginPath(); ctx.arc(sw.x, sw.y, rad, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
+    for (let i = impactFlares.length - 1; i >= 0; i--) {
+      const fl = impactFlares[i]; fl.age += rawDt;
+      if (fl.age >= fl.life) { impactFlares.splice(i, 1); continue; }
+      const p = fl.age / fl.life;
+      const hl = fl.len * (0.45 + p * 0.85);
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 1 - p;
+      ctx.translate(fl.x, fl.y); ctx.rotate(fl.ang);
+      ctx.fillStyle = fl.col;
+      ctx.beginPath(); ctx.moveTo(-hl, 0); ctx.lineTo(0, -4.5 * (1 - p)); ctx.lineTo(hl, 0); ctx.lineTo(0, 4.5 * (1 - p)); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.moveTo(-hl * 0.65, 0); ctx.lineTo(0, -2.0 * (1 - p)); ctx.lineTo(hl * 0.65, 0); ctx.lineTo(0, 2.0 * (1 - p)); ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+
+    // 7b. Material-Physics Particles: Teardrop Liquid, Faceted Glass, Bouncing Coins & Smoke!
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i]; p.life -= rawDt;
       if (p.life <= 0) { particles.splice(i, 1); continue; }
-      p.vy += (p.kind === 'smoke' ? -45 : 360) * rawDt * simScale;
-      p.x += p.vx * rawDt; p.y += p.vy * rawDt;
-      const op = p.life / p.max;
-      ctx.fillStyle = p.col; ctx.globalAlpha = op;
-      ctx.beginPath();
-      if (p.kind === 'coin') ctx.ellipse(p.x, p.y, p.r, p.r * (0.4 + 0.6 * Math.abs(Math.sin(t * 14 + i))), 0, 0, Math.PI * 2);
-      else if (p.kind === 'glass') {
-        ctx.moveTo(p.x, p.y - p.r); ctx.lineTo(p.x + p.r * 0.8, p.y + p.r * 0.6); ctx.lineTo(p.x - p.r * 0.7, p.y + p.r * 0.4); ctx.closePath();
-      } else ctx.arc(p.x, p.y, p.r * (p.kind === 'smoke' ? 2.8 - op : op), 0, Math.PI * 2);
-      ctx.fill();
+      p.vy += (p.kind === 'smoke' ? -62 : p.kind === 'liquid' ? 520 : 420) * rawDt * simScale;
+      p.x += p.vx * rawDt; p.y += p.vy * rawDt; p.rot += p.vrot * rawDt;
+      // Single realistic bounce off the cathedral flagstones for solid debris!
+      if (!p.bounced && p.kind !== 'smoke' && p.y >= bgDraw.floorY + 12 && p.vy > 0) {
+        p.y = bgDraw.floorY + 12;
+        p.vy *= -(p.kind === 'coin' ? 0.48 : 0.28);
+        p.vx *= 0.68;
+        p.bounced = true;
+      }
+      const op = Math.max(0, p.life / p.max);
+      ctx.save();
+      ctx.globalAlpha = p.kind === 'smoke' ? op * 0.34 : op;
+      if (p.kind === 'coin') {
+        const spin = Math.abs(Math.sin(t * 14 + p.rot));
+        ctx.fillStyle = p.col;
+        ctx.beginPath(); ctx.ellipse(p.x, p.y, p.r, Math.max(1.2, p.r * (0.25 + 0.75 * spin)), p.rot * 0.25, 0, Math.PI * 2); ctx.fill();
+        if (spin > 0.72) {
+          ctx.fillStyle = '#fff9de';
+          ctx.beginPath(); ctx.ellipse(p.x - p.r * 0.2, p.y - p.r * 0.2, p.r * 0.35, p.r * 0.25, 0, 0, Math.PI * 2); ctx.fill();
+        }
+      } else if (p.kind === 'liquid') {
+        const la = Math.atan2(p.vy, p.vx);
+        const stretch = Math.min(3.2, 1.15 + Math.hypot(p.vx, p.vy) * 0.004);
+        ctx.translate(p.x, p.y); ctx.rotate(la);
+        ctx.fillStyle = p.col;
+        ctx.beginPath(); ctx.ellipse(0, 0, p.r * stretch, p.r * 0.58, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.65)';
+        ctx.beginPath(); ctx.ellipse(p.r * 0.4, -p.r * 0.14, p.r * 0.55, p.r * 0.22, 0, 0, Math.PI * 2); ctx.fill();
+      } else if (p.kind === 'glass') {
+        ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+        ctx.fillStyle = p.col;
+        ctx.beginPath();
+        ctx.moveTo(0, -p.r * 1.15); ctx.lineTo(p.r * 0.78, p.r * 0.1); ctx.lineTo(0, p.r * 0.95); ctx.lineTo(-p.r * 0.65, p.r * 0.25);
+        ctx.closePath(); ctx.fill();
+        // Specular catchlight glint sweep on spinning shard facet
+        if (Math.sin(p.rot * 2) > 0.45) {
+          ctx.fillStyle = 'rgba(255,255,255,0.75)';
+          ctx.fill();
+        }
+      } else if (p.kind === 'smoke') {
+        ctx.fillStyle = p.col;
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.r * (1.8 - op * 0.8), 0, Math.PI * 2); ctx.fill();
+      } else {
+        ctx.fillStyle = p.col;
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.r * op, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
     }
-    ctx.globalAlpha = 1;
 
     // 8. JUDGMENT Blazing Screen-Wide Lightning-Gold Cut Line
     if (gameState === 'judgment' && judgSlash) {
@@ -1210,14 +1632,14 @@
       const ex = judgSlash.x1 + (judgSlash.x2 - judgSlash.x1) * p;
       const ey = judgSlash.y1 + (judgSlash.y2 - judgSlash.y1) * p;
       ctx.save();
-      ctx.strokeStyle = 'rgba(255, 198, 72, 0.75)'; ctx.lineWidth = 26;
+      ctx.strokeStyle = 'rgba(255, 198, 72, 0.75)'; ctx.lineWidth = 28;
       ctx.beginPath(); ctx.moveTo(judgSlash.x1, judgSlash.y1); ctx.lineTo(ex, ey); ctx.stroke();
-      ctx.strokeStyle = '#fffef5'; ctx.lineWidth = 6;
+      ctx.strokeStyle = '#fffef5'; ctx.lineWidth = 6.5;
       ctx.beginPath(); ctx.moveTo(judgSlash.x1, judgSlash.y1); ctx.lineTo(ex, ey); ctx.stroke();
       ctx.restore();
     }
 
-    // 9. Smooth Lightning-Gold Broadsword Slash Ribbon
+    // 9. Tempered-Steel Broadsword Slash Ribbon (multi-layer bloom + steel mid + razor-white core!)
     for (let i = trail.length - 1; i >= 0; i--) {
       trail[i].age += rawDt;
       if (trail[i].age > 0.25) trail.splice(i, 1);
@@ -1227,15 +1649,27 @@
       for (let i = 1; i < trail.length; i++) {
         const p0 = trail[i - 1], p1 = trail[i];
         const f = Math.max(0, 1 - p1.age / 0.25);
-        ctx.strokeStyle = fever > 0.5 ? `rgba(255,152,32,${(f * 0.62).toFixed(3)})` : `rgba(245,196,76,${(f * 0.45).toFixed(3)})`;
-        ctx.lineWidth = f * (fever > 0.5 ? 20 : 15);
+        // Outer golden/crimson heat bloom
+        ctx.strokeStyle = fever > 0.5 ? `rgba(255,142,28,${(f * 0.54).toFixed(3)})` : `rgba(245,192,72,${(f * 0.36).toFixed(3)})`;
+        ctx.lineWidth = f * (fever > 0.5 ? 24 : 18);
         ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.stroke();
-        ctx.strokeStyle = `rgba(255,253,242,${(f * 0.96).toFixed(3)})`;
-        ctx.lineWidth = Math.max(1.2, f * 5.8);
+        // Brushed cold steel body
+        ctx.strokeStyle = `rgba(218,232,248,${(f * 0.62).toFixed(3)})`;
+        ctx.lineWidth = Math.max(2.0, f * 9.5);
+        ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.stroke();
+        // Razor-white specular edge
+        ctx.strokeStyle = `rgba(255,253,245,${(f * 0.98).toFixed(3)})`;
+        ctx.lineWidth = Math.max(1.0, f * 3.6);
         ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.stroke();
       }
       ctx.restore();
     }
+
+    // Subtle cinematic vignette anchoring the vaulted nave
+    const vig = ctx.createRadialGradient(W * 0.5, H * 0.48, Math.min(W, H) * 0.34, W * 0.5, H * 0.5, Math.max(W, H) * 0.78);
+    vig.addColorStop(0, 'rgba(0,0,0,0)');
+    vig.addColorStop(1, 'rgba(6,4,2,0.44)');
+    ctx.fillStyle = vig; ctx.fillRect(0, 0, W, H);
 
     // Floating score & banner popups
     for (let i = popups.length - 1; i >= 0; i--) {
